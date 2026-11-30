@@ -19,3 +19,17 @@
 .dp-gallery-item figcaption small{font-size:10px;line-height:1.4;color:#8c9890}
 .dp-image-credit{margin:0 0 10px;color:#737d76;font-size:10px;line-height:1.55}
 @media(max-width:767.98px){.dp-gallery-item{flex-basis:84vw}.dp-gallery-item img{height:190px}.dp-gallery.single .dp-gallery-item img{max-height:310px}}
+
+.person-mask-image{position:relative;display:block}
+.person-mask-layer{position:absolute;inset:0;pointer-events:none;z-index:2}
+.person-mask-rect{position:absolute;display:block;background:#090b09;border:1px solid rgba(194,248,44,.5);box-shadow:0 0 0 1px rgba(0,0,0,.6);border-radius:2px}
+.person-mask-edit{margin-top:3px;border:1px solid rgba(194,248,44,.35);background:rgba(194,248,44,.08);color:#c2f82c;border-radius:7px;padding:4px 7px;font-size:10px;cursor:pointer;justify-self:start}
+.person-mask-modal{position:fixed;inset:0;z-index:5200;display:grid;place-items:center;padding:16px;opacity:0;transition:opacity .18s}
+.person-mask-modal.open{opacity:1}.person-mask-modal[hidden]{display:none}
+.person-mask-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.86);backdrop-filter:blur(8px)}
+.person-mask-card{position:relative;width:min(92vw,720px);max-height:92dvh;overflow:auto;padding:18px;border-radius:18px;border:1px solid rgba(194,248,44,.3);background:#0d110e;color:#f0f5ef}
+.person-mask-close{position:absolute;right:12px;top:10px;border:0;background:none;color:#c8d2ca;font-size:19px;cursor:pointer}
+.person-mask-kicker{font-size:9px;letter-spacing:.2em;color:#c2f82c}.person-mask-card h3{margin:6px 0;font-size:20px}.person-mask-card p{margin:0 0 10px;color:#98a39b;font-size:12px;line-height:1.6}
+.person-mask-image-wrap{position:relative;display:inline-block;max-width:100%;line-height:0;background:#060806}.person-mask-preview{display:block;max-width:100%;max-height:64dvh;width:auto;height:auto}.person-mask-draw{position:absolute;inset:0;cursor:crosshair;touch-action:none}.person-mask-rect.preview{background:rgba(255,84,112,.4);border-color:#ff5470}
+.person-mask-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.person-mask-actions button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#e5eee7;border-radius:8px;padding:8px 11px;font-size:12px;cursor:pointer}.person-mask-actions button.primary{border-color:#c2f82c;background:#c2f82c;color:#071007;font-weight:700}
+.person-mask-msg{min-height:16px;margin-top:8px;font-size:11px;color:#98a39b}

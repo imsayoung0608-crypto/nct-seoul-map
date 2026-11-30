@@ -5,7 +5,9 @@
   "description": "NCT 首尔同款打卡地图：地图、搜索筛选、路线规划、账号与路线集共享",
   "scripts": {
     "start": "node server/server.js",
-    "images:crawl": "node scripts/crawl-naver-images.js"
+    "images:crawl": "node scripts/crawl-naver-images.js",
+    "images:crawl:cn": "node scripts/crawl-chinese-images.js",
+    "images:crawl:xhs": "node scripts/crawl-xiaohongshu.js"
   },
   "engines": {
     "node": ">=22.5.0"

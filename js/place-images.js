@@ -98,3 +98,52 @@
   });
   document.addEventListener('nct:detail-rendered', function () { attachImageFallbacks(document); });
 })();
+
+/* Manual person masking: overlay black rectangles over non-member people. */
+(function () {
+  'use strict';
+  var KEY = 'nct_place_image_masks_v1';
+  var masks = {};
+  try { masks = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { masks = {}; }
+  var current = null;
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(masks)); return true; } catch (e) { return false; } }
+  function imageKey(placeId, src) { return placeId + '|' + src; }
+  function rectHtml(r) { return '<span class="person-mask-rect" style="left:' + (r.x * 100) + '%;top:' + (r.y * 100) + '%;width:' + (r.w * 100) + '%;height:' + (r.h * 100) + '%"></span>'; }
+  function apply(placeId) {
+    document.querySelectorAll('.dp-gallery-item').forEach(function (fig) {
+      var img = fig.querySelector('img'); if (!img) return;
+      var key = imageKey(placeId, img.src); var rects = masks[key] || [];
+      var wrap = img.parentElement; if (!wrap) return; wrap.classList.add('person-mask-image');
+      var layer = wrap.querySelector('.person-mask-layer');
+      if (!layer) { layer = document.createElement('span'); layer.className = 'person-mask-layer'; wrap.appendChild(layer); }
+      layer.innerHTML = rects.map(rectHtml).join('');
+      var cap = fig.querySelector('figcaption');
+      if (cap && !cap.querySelector('[data-person-mask]')) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'person-mask-edit'; b.setAttribute('data-person-mask', '1'); b.textContent = rects.length ? '编辑人物遮挡（' + rects.length + '）' : '遮除非成员人物';
+        b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openEditor(placeId, img.src, img.alt); });
+        cap.appendChild(b);
+      }
+    });
+  }
+  function ensureModal() {
+    var m = document.getElementById('person-mask-modal'); if (m) return m;
+    m = document.createElement('div'); m.id = 'person-mask-modal'; m.className = 'person-mask-modal'; m.hidden = true;
+    m.innerHTML = '<div class="person-mask-backdrop"></div><section class="person-mask-card glass" role="dialog" aria-modal="true"><button type="button" class="person-mask-close" aria-label="关闭">✕</button><div class="person-mask-kicker">IMAGE REVIEW</div><h3>遮除非成员人物</h3><p>在图片上拖动框选非成员人物。框选区域会以深色遮住，成员请勿框选。</p><div class="person-mask-image-wrap"><img class="person-mask-preview" alt="人物遮挡预览"><div class="person-mask-draw"></div></div><div class="person-mask-actions"><button type="button" data-mask-undo>撤销上一处</button><button type="button" data-mask-clear>清空</button><button type="button" class="primary" data-mask-save>保存遮挡</button></div><div class="person-mask-msg"></div></section>';
+    document.body.appendChild(m); m.querySelector('.person-mask-close').onclick = close; m.querySelector('.person-mask-backdrop').onclick = close;
+    m.querySelector('[data-mask-save]').onclick = function () { if (!current) return; masks[current.key] = current.rects.slice(); save(); apply(current.placeId); close(); };
+    m.querySelector('[data-mask-undo]').onclick = function () { if (current) { current.rects.pop(); draw(); } };
+    m.querySelector('[data-mask-clear]').onclick = function () { if (current) { current.rects = []; draw(); } };
+    bindDraw(m); return m;
+  }
+  function draw() { var m=document.getElementById('person-mask-modal'); if(!m||!current)return; var layer=m.querySelector('.person-mask-draw'); layer.innerHTML=current.rects.map(rectHtml).join(''); }
+  function bindDraw(m) {
+    var layer=m.querySelector('.person-mask-draw'), start=null, preview=null;
+    layer.addEventListener('pointerdown',function(e){if(!current)return;var r=layer.getBoundingClientRect();start={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};preview=document.createElement('span');preview.className='person-mask-rect preview';layer.appendChild(preview);layer.setPointerCapture(e.pointerId);});
+    layer.addEventListener('pointermove',function(e){if(!start||!preview)return;var r=layer.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;var a={x:Math.max(0,Math.min(start.x,x)),y:Math.max(0,Math.min(start.y,y)),w:Math.min(1,Math.abs(x-start.x)),h:Math.min(1,Math.abs(y-start.y))};preview.style.left=(a.x*100)+'%';preview.style.top=(a.y*100)+'%';preview.style.width=(a.w*100)+'%';preview.style.height=(a.h*100)+'%';});
+    layer.addEventListener('pointerup',function(e){if(!start||!preview||!current)return;var r=layer.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;var a={x:Math.max(0,Math.min(start.x,x)),y:Math.max(0,Math.min(start.y,y)),w:Math.min(1,Math.abs(x-start.x)),h:Math.min(1,Math.abs(y-start.y))};preview.remove();preview=null;start=null;if(a.w>.01&&a.h>.01){current.rects.push(a);draw();}});
+  }
+  function openEditor(placeId,src,alt) { var m=ensureModal(); var key=imageKey(placeId,src); current={placeId:placeId,key:key,rects:(masks[key]||[]).slice()}; m.querySelector('.person-mask-preview').src=src; m.querySelector('.person-mask-preview').alt=alt||''; m.hidden=false; requestAnimationFrame(function(){m.classList.add('open');draw();}); }
+  function close(){var m=document.getElementById('person-mask-modal');if(!m)return;m.classList.remove('open');setTimeout(function(){m.hidden=true;},180);current=null;}
+  document.addEventListener('nct:detail-rendered',function(e){var id=e.detail&&e.detail.placeId;if(id)setTimeout(function(){apply(id);},0);});
+  document.addEventListener('DOMContentLoaded',function(){if(window.currentPlaceId)apply(window.currentPlaceId);});
+})();
