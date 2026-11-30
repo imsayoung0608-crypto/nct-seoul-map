@@ -165,6 +165,27 @@ const server = http.createServer(async (req, res) => {
   const p = u.pathname;
   if (req.method === 'OPTIONS') return json(res, 204, {});
   try {
+    if (p === '/api/xhs-preview' && req.method === 'GET') {
+      const raw = String(u.searchParams.get('url') || '').trim();
+      let target;
+      try { target = new URL(raw); } catch (e) { return json(res, 400, { error: '小红书链接格式错误' }); }
+      const allowed = function (host) { return /(^|\.)xiaohongshu\.com$/i.test(host) || /(^|\.)xhslink\.cn$/i.test(host); };
+      if (!/^https?:$/.test(target.protocol) || !allowed(target.hostname)) return json(res, 400, { error: '只允许小红书域名' });
+      try {
+        const pageRes = await fetch(target.href, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36', 'Accept-Language': 'zh-CN,zh;q=0.9' }, signal: AbortSignal.timeout(20000) });
+        if (!pageRes.ok) return json(res, 422, { error: '小红书页面读取失败 ' + pageRes.status });
+        const finalUrl = new URL(pageRes.url); if (!allowed(finalUrl.hostname)) return json(res, 400, { error: '跳转到了非小红书域名' });
+        const html = await pageRes.text();
+        const titleMatch = html.match(/<title[^>]*>([^<]*)<\/title>/i);
+        const imageMetas = Array.from(html.matchAll(/<meta[^>]+(?:property|name)=["']og:image["'][^>]+content=["']([^"']+)["']/ig)).map(m => m[1]);
+        let image = imageMetas.find(x => /xhscdn\.com/.test(x) && !/picasso-static|fe-platform/.test(x)) || '';
+        if (image.startsWith('//')) image = 'https:' + image;
+        if (!image) return json(res, 422, { error: '未找到笔记封面图片' });
+        const title = titleMatch ? titleMatch[1].replace(/\s+/g,' ').trim() : '小红书笔记';
+        return json(res, 200, { title: title, image: image, source: finalUrl.href });
+      } catch (e) { return json(res, 502, { error: '小红书读取失败：' + e.message }); }
+    }
+
     /* ---------- 账号 ---------- */
     if (p === '/api/auth/register' && req.method === 'POST') {
       const b = await readBody(req); if (!b) return json(res,400,{error:'请求格式错误'});

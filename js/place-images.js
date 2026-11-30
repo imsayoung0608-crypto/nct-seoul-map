@@ -1,7 +1,11 @@
 /* Per-place images: store uploaded images in browser and attach them to PLACES. */
 (function () {
   'use strict';
-  var KEY = 'nct_place_images_v1';
+  var KEY = 'nct_place_images_xhs_v3';
+  var XHS_KEY = 'nct_place_xhs_images_v1';
+  var xhsMap = {};
+  try { xhsMap = JSON.parse(localStorage.getItem(XHS_KEY) || '{}') || {}; } catch (e) { xhsMap = {}; }
+try { localStorage.removeItem('nct_place_images_v1'); localStorage.removeItem('nct_place_images_v2'); } catch (e) {}
   var imageMap = {};
   try { imageMap = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { imageMap = {}; }
   function applyImages() {
@@ -9,7 +13,8 @@
     PLACES.forEach(function (p) {
       if (imageMap[p.id]) p.image = imageMap[p.id];
       var entry = curated[p.id];
-      if (entry && Array.isArray(entry.images) && entry.images.length) p.images = entry.images;
+      if (entry && Array.isArray(entry.images) && entry.images.length) p.images = entry.images.slice();
+      if (xhsMap[p.id]) p.images = [xhsMap[p.id]].concat(p.images || []);
     });
   }
   applyImages();
@@ -34,6 +39,7 @@
     img.src = fallback;
   }, true);
   function saveMap() { try { localStorage.setItem(KEY, JSON.stringify(imageMap)); return true; } catch (e) { return false; } }
+  function saveXhs() { try { localStorage.setItem(XHS_KEY, JSON.stringify(xhsMap)); return true; } catch (e) { return false; } }
   function compressImage(file) {
     return new Promise(function (resolve, reject) {
       if (!file || !file.type || file.type.indexOf('image/') !== 0) return reject(new Error('请选择图片文件'));
@@ -71,6 +77,20 @@
     document.addEventListener('click', function (e) {
       var setBtn = e.target.closest ? e.target.closest('[data-place-image-id]') : null;
       if (setBtn) { targetId = setBtn.getAttribute('data-place-image-id'); input.value = ''; input.click(); return; }
+      var xhsBtn = e.target.closest ? e.target.closest('[data-place-xhs-id]') : null;
+      if (xhsBtn) {
+        var xid = xhsBtn.getAttribute('data-place-xhs-id');
+        var link = (window.prompt('粘贴小红书笔记链接，例如 https://www.xiaohongshu.com/explore/...') || '').trim();
+        if (!link) return;
+        if (!/^https?:\/\/(www\.)?(xiaohongshu\.com|xhslink\.cn)\//i.test(link)) { notify('请粘贴小红书或 xhslink 链接'); return; }
+        notify('正在读取小红书公开笔记…');
+        fetch('/api/xhs-preview?url=' + encodeURIComponent(link)).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || '读取失败'); return j; }); }).then(function (j) {
+          xhsMap[xid] = { src: j.image, original: j.image, title: j.title || '小红书笔记', source: j.source || link, provider: '小红书公开笔记', context: 'place', region: 'CN', language: 'zh', rights: '版权归原发布者；项目维护者已声明获授权' };
+          if (!saveXhs()) throw new Error('浏览器存储失败');
+          notify('小红书图片已导入，正在刷新…'); setTimeout(function () { location.reload(); }, 350);
+        }).catch(function (err) { notify((err.message || '读取失败') + '；静态版请改为上传笔记截图'); });
+        return;
+      }
       var removeBtn = e.target.closest ? e.target.closest('[data-place-image-remove]') : null;
       if (removeBtn) {
         var id = removeBtn.getAttribute('data-place-image-remove');

@@ -1224,6 +1224,7 @@
       h.push('<div class="dp-hero dp-hero-empty"><span>🖼</span><small>还没有地点图片</small></div>');
     }
     h.push('<button type="button" class="dp-image-btn" data-place-image-id="' + esc(p.id) + '">🖼 上传我的图片</button>');
+    h.push('<button type="button" class="dp-image-btn" data-place-xhs-id="' + esc(p.id) + '">🔗 导入小红书链接</button>');
     if (p.image) h.push('<button type="button" class="dp-image-btn dp-image-remove" data-place-image-remove="' + esc(p.id) + '">移除我的上传</button>');
     h.push('<div class="dp-title">' + esc(p.name) + '</div>');
     if (p.nameKo) h.push('<div class="dp-ko">' + esc(p.nameKo) + '</div>');
