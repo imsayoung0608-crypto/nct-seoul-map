@@ -39,8 +39,8 @@
     var u=$('neo-reg-user'), p=$('neo-reg-pass'), p2=$('neo-reg-pass2');
     if(!u||!p||!p2) return false;
     var uv=u.value.trim(), pv=p.value;
-    var uOk=/^[A-Za-z0-9_\-.]{3,24}$/.test(uv);
-    setHint('neo-reg-user','neo-reg-user-hint',uv?(uOk?'✓ 用户名格式正确':'用户名需 3–24 位字母/数字/_-. '):'',uOk);
+    var uOk=/^[A-Za-z0-9_.\-\u3400-\u9FFF\uF900-\uFAFF\uAC00-\uD7AF\u3040-\u30FF]{2,24}$/.test(uv);
+    setHint('neo-reg-user','neo-reg-user-hint',uv?(uOk?'✓ 用户名格式正确':'用户名需为 2–24 位中文、字母、数字或 _-. '):'',uOk);
     var msg='',ok=false;
     if(pv){ if(pv.length<8) msg='密码至少 8 位（当前 '+pv.length+' 位）'; else if(uv&&pv.toLowerCase()===uv.toLowerCase()) msg='密码不能与用户名相同'; else {msg='✓ 密码可用';ok=true;} }
     setHint('neo-reg-pass','neo-reg-pass-hint',msg,ok);

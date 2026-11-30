@@ -190,7 +190,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/auth/register' && req.method === 'POST') {
       const b = await readBody(req); if (!b) return json(res,400,{error:'请求格式错误'});
       const username = norm(b.username), password = String(b.password||''), question = norm(b.question), answer = norm(b.answer);
-      if (!/^[A-Za-z0-9_\-\.]{3,24}$/.test(username)) return json(res,400,{error:'用户名需为 3–24 位字母/数字/_-. '});
+      if (!/^[A-Za-z0-9_.\-\u3400-\u9FFF\uF900-\uFAFF\uAC00-\uD7AF\u3040-\u30FF]{2,24}$/.test(username)) return json(res,400,{error:'用户名需为 2–24 位中文、字母、数字或 _-. '});
       if (password.length < 8) return json(res,400,{error:'密码至少 8 位'});
       if (password.toLowerCase() === username.toLowerCase()) return json(res,400,{error:'密码不能与用户名相同'});
       if (!question || answer.length < 2) return json(res,400,{error:'请设置找回问题与答案'});

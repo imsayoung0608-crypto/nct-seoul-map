@@ -67,7 +67,7 @@
       + '<button class="acct-btn ' + (mode === 'recover' ? 'primary' : 'plain') + '" data-act="mode-recover">找回密码</button></div>';
     if (mode === 'register') {
       return tabs + '<div class="acct-card"><h4>注册（密码至少 8 位，且不能与用户名相同）</h4>'
-        + '<div class="acct-field">用户名（3–24 位字母/数字/_-.）<input id="acct-u" autocomplete="username"><div class="acct-field-hint" id="acct-u-hint"></div></div>'
+        + '<div class="acct-field">用户名（2–24 位中文、字母、数字或 _-.）<input id="acct-u" autocomplete="username"><div class="acct-field-hint" id="acct-u-hint"></div></div>'
         + '<div class="acct-field">密码（≥8 位，不能等于用户名）<input id="acct-p" type="password" autocomplete="new-password"><div class="acct-field-hint" id="acct-p-hint"></div></div>'
         + '<div class="acct-field">确认密码<input id="acct-p2" type="password" autocomplete="new-password"><div class="acct-field-hint" id="acct-p2-hint"></div></div>'
         + '<div class="acct-field">找回问题（账号丢失时凭它找回）<input id="acct-q" placeholder="如：我的第一张专辑是？"></div>'
@@ -99,8 +99,8 @@
     }
     function validate() {
       var uv = u.value.trim(), pv = p.value, p2v = p2.value;
-      var uOk = /^[A-Za-z0-9_\-\.]{3,24}$/.test(uv);
-      setHint(u, 'acct-u-hint', uv ? (uOk ? '✓ 用户名可用' : '用户名需 3–24 位字母/数字/_-.（不能含中文或空格）') : '', uOk);
+      var uOk = /^[A-Za-z0-9_.\-\u3400-\u9FFF\uF900-\uFAFF\uAC00-\uD7AF\u3040-\u30FF]{2,24}$/.test(uv);
+      setHint(u, 'acct-u-hint', uv ? (uOk ? '✓ 用户名可用' : '用户名需 2–24 位中文、字母、数字或 _-.（不能含空格）') : '', uOk);
       var msg = '', ok = false;
       if (pv) {
         if (pv.length < 8) msg = '✕ 密码至少 8 位（当前 ' + pv.length + ' 位）';
@@ -283,7 +283,7 @@
       .then(function (j) { state.token = j.token; localStorage.setItem(TOKEN_KEY, j.token); state.user = j.user; window.dispatchEvent(new CustomEvent('nct:auth-changed',{detail:{user:state.user}})); toast('登录成功'); return loadFolders(); }).then(render).catch(function (e) { toast(e.message); });
     if (name === 'register') {
       var uv0 = val('acct-u').trim(), pv0 = val('acct-p');
-      if (!/^[A-Za-z0-9_\-\.]{3,24}$/.test(uv0)) { toast('用户名需 3–24 位字母/数字/_-. '); if (window.__acctValidate) window.__acctValidate(); return; }
+      if (!/^[A-Za-z0-9_.\-\u3400-\u9FFF\uF900-\uFAFF\uAC00-\uD7AF\u3040-\u30FF]{2,24}$/.test(uv0)) { toast('用户名需为 2–24 位中文、字母、数字或 _-. '); if (window.__acctValidate) window.__acctValidate(); return; }
       if (pv0.length < 8) { toast('密码至少 8 位'); if (window.__acctValidate) window.__acctValidate(); return; }
       if (pv0.toLowerCase() === uv0.toLowerCase()) { toast('密码不能与用户名相同'); if (window.__acctValidate) window.__acctValidate(); return; }
       if (pv0 !== val('acct-p2')) { toast('两次输入的密码不一致'); if (window.__acctValidate) window.__acctValidate(); return; }

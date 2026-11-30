@@ -50,7 +50,7 @@
     function out(status,body){ save(db); return {status:status,body:body}; }
     if (path==='/api/auth/register' && method==='POST') {
       var username=norm(b.username), password=String(b.password||''), question=norm(b.question), answer=norm(b.answer);
-      if(!/^[A-Za-z0-9_\-.]{3,24}$/.test(username)) return out(400,{error:'用户名需为 3–24 位字母/数字/_-. '});
+      if(!/^[A-Za-z0-9_.\-\u3400-\u9FFF\uF900-\uFAFF\uAC00-\uD7AF\u3040-\u30FF]{2,24}$/.test(username)) return out(400,{error:'用户名需为 2–24 位中文、字母、数字或 _-. '});
       if(password.length<8) return out(400,{error:'密码至少 8 位'});
       if(lower(password)===lower(username)) return out(400,{error:'密码不能与用户名相同'});
       if(question.length<2||answer.length<2) return out(400,{error:'请设置找回问题与答案'});
