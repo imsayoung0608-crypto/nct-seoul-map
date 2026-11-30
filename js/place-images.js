@@ -117,6 +117,15 @@
       var layer = wrap.querySelector('.person-mask-layer');
       if (!layer) { layer = document.createElement('span'); layer.className = 'person-mask-layer'; wrap.appendChild(layer); }
       layer.innerHTML = rects.map(rectHtml).join('');
+      var reviewNeeded = fig.getAttribute('data-image-context') === 'member-related' && !Object.prototype.hasOwnProperty.call(masks, key);
+      fig.classList.toggle('needs-person-review', reviewNeeded);
+      var cover = wrap.querySelector('.person-review-cover');
+      if (reviewNeeded && !cover) {
+        cover = document.createElement('button'); cover.type = 'button'; cover.className = 'person-review-cover';
+        cover.innerHTML = '<span>成员相关图片待审核</span><small>点击遮除画面中的非成员人物</small>';
+        cover.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openEditor(placeId, img.src, img.alt); });
+        wrap.appendChild(cover);
+      } else if (!reviewNeeded && cover) cover.remove();
       var cap = fig.querySelector('figcaption');
       if (cap && !cap.querySelector('[data-person-mask]')) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'person-mask-edit'; b.setAttribute('data-person-mask', '1'); b.textContent = rects.length ? '编辑人物遮挡（' + rects.length + '）' : '遮除非成员人物';

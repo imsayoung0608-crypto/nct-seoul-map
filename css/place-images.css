@@ -33,3 +33,7 @@
 .person-mask-image-wrap{position:relative;display:inline-block;max-width:100%;line-height:0;background:#060806}.person-mask-preview{display:block;max-width:100%;max-height:64dvh;width:auto;height:auto}.person-mask-draw{position:absolute;inset:0;cursor:crosshair;touch-action:none}.person-mask-rect.preview{background:rgba(255,84,112,.4);border-color:#ff5470}
 .person-mask-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.person-mask-actions button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#e5eee7;border-radius:8px;padding:8px 11px;font-size:12px;cursor:pointer}.person-mask-actions button.primary{border-color:#c2f82c;background:#c2f82c;color:#071007;font-weight:700}
 .person-mask-msg{min-height:16px;margin-top:8px;font-size:11px;color:#98a39b}
+
+.needs-person-review img{filter:blur(12px);transform:scale(1.04)}
+.person-review-cover{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:rgba(5,8,6,.45);color:#eaffd5;cursor:pointer;text-align:center;padding:12px}
+.person-review-cover span{font-size:13px;font-weight:700;color:#c2f82c}.person-review-cover small{font-size:10px;color:#c7d2ca}

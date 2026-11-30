@@ -1211,7 +1211,7 @@
         var fallbackUrl = safeImageSrc(item.original);
         var caption = item.title || ('地点图片 ' + (index + 1));
         var credit = (item.provider || '图片来源') + (item.context === 'member-related' ? ' · 成员相关' : ' · 店面/地点');
-        h.push('<figure class="dp-gallery-item">');
+        h.push('<figure class="dp-gallery-item" data-image-context="' + esc(item.context || '') + '">');
         h.push(sourceUrl ? '<a href="' + esc(sourceUrl) + '" target="_blank" rel="noopener">' : '<span>');
         h.push('<img src="' + esc(item.src) + '" data-fallback="' + esc(fallbackUrl) + '" alt="' + esc(p.name + ' · ' + caption) + '" loading="lazy">');
         h.push(sourceUrl ? '</a>' : '</span>');
