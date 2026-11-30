@@ -1139,15 +1139,26 @@
       if (mk2) { map.flyTo([p.lat, p.lng], 16, { duration: 0.6 }); setTimeout(function () { mk2.openPopup(); }, 650); }
       setRouteMsg('✅ 已添加自定义地点「' + esc(p.name || p.nameKo) + '」，已保存到本浏览器（刷新后仍在）。');
     };
+    var pasted = parseNaverPaste(addr + ' ' + nameKo + ' ' + name);
+    if (pasted && isFinite(pasted.lat) && isFinite(pasted.lng)) { lat = pasted.lat; lng = pasted.lng; }
     if (isFinite(lat) && isFinite(lng)) { finish({ lat: lat, lng: lng }); return; }
-    var q = nameKo || name || addr;
-    geoCode(q, function (g) {
-      if (g) {
-        finish({ lat: g.lat, lng: g.lng });
-      } else {
-        apMsg('⚠️ 自动定位失败。可试试：① 粘贴含坐标的 <b>Naver Map 分享链接</b>到地址栏；② 点「🗺 在地图上点选坐标」；③ 换更完整的<b>韩文地址</b>重试。', false);
+    var addressQuery = addr || nameKo || name;
+    var fallbackQueries = [];
+    if (addressQuery !== nameKo && nameKo) fallbackQueries.push(nameKo);
+    if (addressQuery !== name && name) fallbackQueries.push(name);
+    function finishOrFallback(g, index) {
+      if (g) { finish({ lat: g.lat, lng: g.lng }); return; }
+      if (index < fallbackQueries.length) {
+        geoCode(fallbackQueries[index], function (gg) { finishOrFallback(gg, index + 1); });
+        return;
       }
-    });
+      var sid = stationFromText(station);
+      var sc = sid && TRANSIT && TRANSIT.stationCoords ? TRANSIT.stationCoords[sid] : null;
+      if (sc && isFinite(sc[0]) && isFinite(sc[1])) { finish({ lat: sc[0], lng: sc[1] }); return; }
+      apMsg('⚠️ 地址没有识别到坐标。可以：① 粘贴 Naver Map 分享链接；② 点击「在地图上点选坐标」；③ 把地址写得更完整（推荐韩文道路名+门牌号）。', false);
+    }
+    apMsg('🔄 正在按地址定位…', true);
+    geoCode(addressQuery, function (g) { finishOrFallback(g, 0); });
   }
 
   /* ================= v4 NEO：详情滑出面板 / 收藏清单 / 随机抽卡 / 预设路线 ================= */
