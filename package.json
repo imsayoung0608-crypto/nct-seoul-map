@@ -1,20 +1,13 @@
 {
-  "name": "nct-seoul-map-23",
+  "name": "nct-seoul-map",
   "version": "1.0.0",
   "private": true,
+  "description": "NCT 首尔同款打卡地图：地图、搜索筛选、路线规划、账号与路线集共享",
   "scripts": {
-    "start": "node server/server.js"
+    "start": "node server/server.js",
+    "images:crawl": "node scripts/crawl-naver-images.js"
   },
   "engines": {
     "node": ">=22.5.0"
-  },
-  "description": "",
-  "main": "index.js",
-  "directories": {
-    "lib": "lib"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs"
+  }
 }

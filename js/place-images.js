@@ -4,8 +4,35 @@
   var KEY = 'nct_place_images_v1';
   var imageMap = {};
   try { imageMap = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { imageMap = {}; }
-  function applyImages() { PLACES.forEach(function (p) { if (imageMap[p.id]) p.image = imageMap[p.id]; }); }
+  function applyImages() {
+    var curated = window.NCT_PLACE_IMAGES || {};
+    PLACES.forEach(function (p) {
+      if (imageMap[p.id]) p.image = imageMap[p.id];
+      var entry = curated[p.id];
+      if (entry && Array.isArray(entry.images) && entry.images.length) p.images = entry.images;
+    });
+  }
   applyImages();
+  function attachImageFallbacks(root) {
+    (root || document).querySelectorAll('img[data-fallback]').forEach(function (img) {
+      if (img.dataset.fallbackBound) return;
+      img.dataset.fallbackBound = '1';
+      img.addEventListener('error', function () {
+        var fallback = img.getAttribute('data-fallback');
+        if (!fallback || fallback === img.src) return;
+        img.removeAttribute('data-fallback');
+        img.src = fallback;
+      });
+    });
+  }
+  document.addEventListener('error', function (e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.getAttribute) return;
+    var fallback = img.getAttribute('data-fallback');
+    if (!fallback || fallback === img.src) return;
+    img.removeAttribute('data-fallback');
+    img.src = fallback;
+  }, true);
   function saveMap() { try { localStorage.setItem(KEY, JSON.stringify(imageMap)); return true; } catch (e) { return false; } }
   function compressImage(file) {
     return new Promise(function (resolve, reject) {
@@ -37,6 +64,7 @@
     else { alert(text); }
   }
   document.addEventListener('DOMContentLoaded', function () {
+    attachImageFallbacks(document);
     var input = document.getElementById('place-image-input');
     if (!input) { input = document.createElement('input'); input.type = 'file'; input.id = 'place-image-input'; input.accept = 'image/*'; input.hidden = true; document.body.appendChild(input); }
     var targetId = null;
@@ -68,4 +96,5 @@
       } catch (err) { notify(err.message || '图片保存失败'); }
     });
   });
+  document.addEventListener('nct:detail-rendered', function () { attachImageFallbacks(document); });
 })();

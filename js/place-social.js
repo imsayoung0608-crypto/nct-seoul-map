@@ -9,8 +9,8 @@
   var currentData = null;
   function $(selector, root) { return (root || document).querySelector(selector); }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-  function token() { return (window.NCTAuth && window.NCTAuth.getToken && window.NCTAuth.getToken()) || localStorage.getItem('nct_week4_token') || ''; }
-  function user() { return (window.NCTAuth && window.NCTAuth.getUser && window.NCTAuth.getUser()) || null; }
+  function token() { return (window.NCTAccount && window.NCTAccount.getToken && window.NCTAccount.getToken()) || (window.NCTAuth && window.NCTAuth.getToken && window.NCTAuth.getToken()) || localStorage.getItem('nct_token') || localStorage.getItem('nct_week4_token') || ''; }
+  function user() { return (window.NCTAccount && window.NCTAccount.getUser && window.NCTAccount.getUser()) || (window.NCTAuth && window.NCTAuth.getUser && window.NCTAuth.getUser()) || null; }
   function loadJson(key, fallback) { try { var v = JSON.parse(localStorage.getItem(key) || ''); return v || fallback; } catch (e) { return fallback; } }
   function saveJson(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
   function now() { return new Date().toISOString(); }
@@ -60,7 +60,7 @@
   async function toggleLike(placeId) {
     if (!currentData) return;
     if (backendMode) {
-      if (!user()) { if (window.NCTAuth && window.NCTAuth.open) window.NCTAuth.open(); setMsg('请先登录后再点赞', false); return; }
+      if (!user()) { if (window.NCTAccount && window.NCTAccount.open) window.NCTAccount.open('account'); else if (window.NCTAuth && window.NCTAuth.open) window.NCTAuth.open(); setMsg('请先登录后再点赞', false); return; }
       try { var data = await api('/api/places/' + encodeURIComponent(placeId) + '/like', { method: 'POST' }); render(placeId, data); }
       catch (e) { setMsg(e.message || '点赞失败', false); }
       return;
@@ -74,7 +74,7 @@
     if (!text) return setMsg('评论不能为空', false);
     if (text.length > 500) return setMsg('评论不能超过 500 字', false);
     if (backendMode) {
-      if (!user()) { if (window.NCTAuth && window.NCTAuth.open) window.NCTAuth.open(); setMsg('请先登录后再发表评论', false); return; }
+      if (!user()) { if (window.NCTAccount && window.NCTAccount.open) window.NCTAccount.open('account'); else if (window.NCTAuth && window.NCTAuth.open) window.NCTAuth.open(); setMsg('请先登录后再发表评论', false); return; }
       try { await api('/api/places/' + encodeURIComponent(placeId) + '/comments', { method: 'POST', body: JSON.stringify({ text: text }) }); await loadSocial(placeId); }
       catch (e) { setMsg(e.message || '发表评论失败', false); }
       return;

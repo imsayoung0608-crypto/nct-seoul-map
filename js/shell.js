@@ -282,7 +282,7 @@
 
   function patch() {
     var hr = document.getElementById('hdr-roulette');
-    function go() { if (hr) hr.click(); }
+    function go() { if (window.NCTMap && window.NCTMap.roulette) { window.NCTMap.roulette(); return; } if (hr) hr.click(); }
     function swap(sel) {
       var b = document.querySelector(sel);
       if (!b) return;

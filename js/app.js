@@ -19,8 +19,21 @@
   ];
 
   /* ================= 自定义地点（用户添加，保存到本浏览器） ================= */
-  var customPlaces = [];
-  function allPlaces() { return PLACES; }
+  var CUSTOM_KEY = 'nct_custom_places_v1';
+  var customPlaces = loadCustomPlaces();
+  function loadCustomPlaces() {
+    try {
+      var raw = localStorage.getItem(CUSTOM_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function saveCustomPlaces() {
+    try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(customPlaces)); } catch (e) {}
+  }
+  function allPlaces() {
+    return PLACES.concat(customPlaces);
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -176,11 +189,32 @@
     return '<span class="badge badge-member' + (m.departed ? ' departed' : '') + '">' + esc(m.name) + tag + '</span>';
   }
 
+  function safeImageSrc(value) {
+    var src = String(value || '');
+    return /^(https?:\/\/|data:image\/)/i.test(src) ? src : '';
+  }
+  function safeExternalUrl(value) {
+    var url = String(value || '');
+    return /^https?:\/\//i.test(url) ? url : '';
+  }
+  function placeImageItems(p) {
+    var items = [], seen = {};
+    function add(item) {
+      if (!item) return;
+      var src = safeImageSrc(typeof item === 'string' ? item : item.src);
+      if (!src || seen[src]) return;
+      seen[src] = true;
+      items.push(typeof item === 'string' ? { src: src, title: '地点图片', provider: '用户上传' } : Object.assign({ src: src }, item));
+    }
+    if (p.image) add({ src: p.image, title: '用户上传的地点图片', provider: '本机上传', uploaded: true });
+    if (Array.isArray(p.images)) p.images.forEach(add);
+    return items.slice(0, 8);
+  }
   function popupHtml(p) {
     var h = [];
     h.push('<div class="pop">');
-    var popImage = p.image || (Array.isArray(p.images) && p.images[0]) || '';
-    if (popImage) h.push('<img class="pop-img" src="' + esc(popImage) + '" alt="' + esc(p.name) + '" loading="lazy">');
+    var popImages = placeImageItems(p);
+    if (popImages.length) h.push('<img class="pop-img" src="' + esc(popImages[0].src) + '" data-fallback="' + esc(safeImageSrc(popImages[0].original)) + '" alt="' + esc(p.name) + '" loading="lazy">');
     h.push('<div class="pop-title">' + esc(p.name) + (p.nameKo ? ' <span class="pop-ko">' + esc(p.nameKo) + '</span>' : '') + '</div>');
     h.push('<div class="pop-badges">');
     p.units.forEach(function (u) { if (UNITS[u]) h.push('<span class="badge badge-unit" style="background:' + UNITS[u].color + '">' + esc(UNITS[u].name) + '</span>'); });
@@ -526,7 +560,7 @@
     if (drawer) { drawer.classList.add('open'); drawer.setAttribute('aria-hidden', 'false'); }
     if (scrim) scrim.hidden = false;
     document.body.classList.add('route-drawer-open');
-    renderRouteHistory();
+    renderRouteHistory(); refreshRouteSaveBox();
   }
   function closeRouteDrawer() {
     var drawer = document.getElementById('route-drawer'), scrim = document.getElementById('route-scrim');
@@ -564,6 +598,8 @@
     if (hc) hc.addEventListener('click', function () { if (!routeHistory.length) return; clearRouteHistory(); });
     var hl = document.getElementById('route-history-list');
     if (hl) hl.addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-history-act]') : null; if (!b) return; var id = b.getAttribute('data-hid'); if (b.getAttribute('data-history-act') === 'del') deleteRouteHistory(id); else loadHistoryEntry(id); });
+    var rr = document.getElementById('route-result');
+    if (rr) rr.addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-route-save]') : null; if (b) savePlannedRouteToFolder(); });
     renderRouteHistory(); syncRouteSelectionUI();
   }
   function clearRoute() {
@@ -864,7 +900,56 @@
     h.push('</ol>');
     h.push('<div class="route-total">预计总公共交通时间：<b>' + fmtTime(total) + '</b>（含步行与换乘，估算值）</div>');
     h.push('<div class="route-note">🚌 <b>气候卡（기후동행카드）</b>＝首尔市公共交通月票：市界内 1~9 号线、支线、盆唐/京义中央/机场铁路（一般）及市内公交可用；<b>超出首尔市界</b>（富川、河南渼沙、龙仁等）、机场快线直达、KTX、高速巴士<b>不可用</b>。Naver Map 公交路线中带 🌱 图标的路段即为气候卡可用路段。以上时间为估算，请以 Naver Map 实时公交为准。</div>');
+    h.push('<div class="route-save-box"><h4>📁 保存到路线集（可选）</h4><p>保存后可在“我的路线集”里继续修改、共享或载入。</p><div class="route-save-grid"><select id="route-save-folder"><option value="">正在读取路线集…</option></select><input id="route-save-name" placeholder="路线名称"><button class="btn-primary" type="button" data-route-save="1">保存这条最优路线</button></div><div id="route-save-msg" class="route-save-msg"></div></div>');
     box.innerHTML = h.join('');
+    refreshRouteSaveBox();
+  }
+
+  function setRouteSaveMsg(msg, ok) {
+    var el = document.getElementById('route-save-msg'); if (!el) return;
+    el.className = 'route-save-msg' + (ok === true ? ' ok' : (ok === false ? ' err' : ''));
+    el.textContent = msg || '';
+  }
+  function syncRouteSaveName(folderId) {
+    var nameEl = document.getElementById('route-save-name'); if (!nameEl) return;
+    if (!window.NCTAccount || !window.NCTAccount.suggestCustomRouteName) return;
+    window.NCTAccount.suggestCustomRouteName(folderId).then(function (nm) { if (nameEl && !nameEl.value.trim()) nameEl.value = nm || '自定义路线1'; }).catch(function () {});
+  }
+  function refreshRouteSaveBox() {
+    var sel = document.getElementById('route-save-folder'); if (!sel) return;
+    var acct = window.NCTAccount;
+    if (!acct || !acct.getUser || !acct.getUser()) { sel.innerHTML = '<option value="">登录后可保存到路线集</option>'; setRouteSaveMsg('可先登录，再把这条路线保存到自己的路线集。'); return; }
+    if (route.targetFolder) sel.innerHTML = '<option value="' + esc(route.targetFolder.id) + '">' + esc(route.targetFolder.name) + '</option>';
+    else sel.innerHTML = '<option value="">正在读取路线集…</option>';
+    acct.getMyFolders().then(function (folders) {
+      if (!folders || !folders.length) { sel.innerHTML = '<option value="">暂无路线集，请先去账号中新建</option>'; setRouteSaveMsg('请先在账号 → 我的路线集中创建一个路线集。'); return; }
+      var h = '';
+      folders.forEach(function (f) { if (f.canEdit === false) return; h += '<option value="' + f.id + '">' + esc(f.name) + (f.owner && f.owner !== (acct.getUser() || {}).username ? '（' + esc(f.owner) + '共享）' : '') + '</option>'; });
+      if (!h) { sel.innerHTML = '<option value="">没有可编辑的路线集</option>'; setRouteSaveMsg('只有自己的路线集或被共享且可编辑的路线集可保存。'); return; }
+      sel.innerHTML = h;
+      if (route.targetFolder) sel.value = String(route.targetFolder.id);
+      sel.onchange = function () { syncRouteSaveName(sel.value); };
+      syncRouteSaveName(sel.value);
+      setRouteSaveMsg('');
+    }).catch(function (e) { sel.innerHTML = '<option value="">无法读取路线集</option>'; setRouteSaveMsg(e.message || '无法读取路线集', false); });
+  }
+  function savePlannedRouteToFolder() {
+    var plan = route.lastPlan;
+    if (!plan || !plan.placeIds || plan.placeIds.length < 2) { setRouteSaveMsg('请先完成一次最优路线规划。', false); return; }
+    var acct = window.NCTAccount;
+    if (!acct || !acct.getUser || !acct.getUser()) { setRouteSaveMsg(document.body.classList.contains('guest-mode') ? '游客模式不能保存路线，请登录后再试。' : '请先登录账号，再保存路线。', false); if (acct && acct.open) acct.open('account'); return; }
+    var sel = document.getElementById('route-save-folder');
+    var nameEl = document.getElementById('route-save-name');
+    var folderId = sel ? Number(sel.value) : 0;
+    var name = nameEl ? nameEl.value.trim() : '';
+    if (!folderId) { setRouteSaveMsg('请选择一个路线集。', false); return; }
+    if (!name) { setRouteSaveMsg('请给这条路线命名。', false); return; }
+    var btn = document.querySelector('[data-route-save]'); if (btn) btn.disabled = true;
+    setRouteSaveMsg('正在保存…');
+    acct.saveRoute(folderId, { name:name, origin:plan.origin || '', stops:plan.placeIds }).then(function () {
+      setRouteSaveMsg('✅ 已保存到路线集「' + (sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '') + '」。', true);
+      toast('已保存路线到路线集');
+    }).catch(function (e) { setRouteSaveMsg(e.message || '保存失败', false); }).then(function () { if (btn) btn.disabled = false; });
   }
 
   /* ================= 用户添加地点 ================= */
@@ -1118,11 +1203,28 @@
     var body = document.getElementById('dp-body');
     if (!body) return;
     var h = [];
-    var detailImage = p.image || (Array.isArray(p.images) && p.images[0]) || '';
-    if (detailImage) h.push('<div class="dp-hero"><img src="' + esc(detailImage) + '" alt="' + esc(p.name) + '" loading="lazy"></div>');
-    else h.push('<div class="dp-hero dp-hero-empty"><span>🖼</span><small>还没有地点图片</small></div>');
-    h.push('<button type="button" class="dp-image-btn" data-place-image-id="' + esc(p.id) + '">🖼 设置 / 更换图片</button>');
-    if (detailImage) h.push('<button type="button" class="dp-image-btn dp-image-remove" data-place-image-remove="' + esc(p.id) + '">移除图片</button>');
+    var detailItems = placeImageItems(p);
+    if (detailItems.length) {
+      h.push('<div class="dp-gallery' + (detailItems.length === 1 ? ' single' : '') + '">');
+      detailItems.forEach(function (item, index) {
+        var sourceUrl = safeExternalUrl(item.source);
+        var fallbackUrl = safeImageSrc(item.original);
+        var caption = item.title || ('地点图片 ' + (index + 1));
+        var credit = (item.provider || '图片来源') + (item.context === 'member-related' ? ' · 成员相关' : ' · 店面/地点');
+        h.push('<figure class="dp-gallery-item">');
+        h.push(sourceUrl ? '<a href="' + esc(sourceUrl) + '" target="_blank" rel="noopener">' : '<span>');
+        h.push('<img src="' + esc(item.src) + '" data-fallback="' + esc(fallbackUrl) + '" alt="' + esc(p.name + ' · ' + caption) + '" loading="lazy">');
+        h.push(sourceUrl ? '</a>' : '</span>');
+        h.push('<figcaption><b>' + esc(caption) + '</b><small>' + esc(credit) + (sourceUrl ? ' · 点击查看原帖 ↗' : '') + '</small></figcaption>');
+        h.push('</figure>');
+      });
+      h.push('</div>');
+      h.push('<p class="dp-image-credit">图片版权归原发布者所有；使用授权由项目维护者负责。若图片失效，可点击标题查看原帖。</p>');
+    } else {
+      h.push('<div class="dp-hero dp-hero-empty"><span>🖼</span><small>还没有地点图片</small></div>');
+    }
+    h.push('<button type="button" class="dp-image-btn" data-place-image-id="' + esc(p.id) + '">🖼 上传我的图片</button>');
+    if (p.image) h.push('<button type="button" class="dp-image-btn dp-image-remove" data-place-image-remove="' + esc(p.id) + '">移除我的上传</button>');
     h.push('<div class="dp-title">' + esc(p.name) + '</div>');
     if (p.nameKo) h.push('<div class="dp-ko">' + esc(p.nameKo) + '</div>');
     h.push('<div class="dp-type-badges">');
@@ -1238,6 +1340,45 @@
     toast('🎫 打卡门票已导出（PNG）');
   }
 
+  function roulette() {
+    var all = allPlaces();
+    if (!all.length) return;
+    var p = all[Math.floor(Math.random() * all.length)];
+    openSpot(p);
+    toast('🎰 今天去：「' + p.name + '」');
+  }
+
+  var PRESET_ROUTES = [
+    { icon: '🌆', name: '圣水洞 NEO 一日游', sub: '同款咖啡·杂货·SM 大楼', ids: ['heavensense', 'cosrxstage35', 'eptseongsu', 'seongsudarak', 'kwangya'] },
+    { icon: '🌿', name: '汉南·梨泰院 圣地巡礼', sub: '氛围咖啡与 Gucci 家屋', ids: ['anthracite', 'cafelesens', 'guccihouse', 'thebaek'] },
+    { icon: '🛍️', name: '江南 COEX 圣地线', sub: '星空图书馆 & 周边店', ids: ['starfieldlibrary', 'starfieldcoexmv', 'gabaedocoex', 'damongjip', 'daewoobudae'] },
+    { icon: '🎬', name: 'NCT 127 MV 巡礼线', sub: '《Fact Check》拍摄地', ids: ['gyeongbokgung', 'inhyeonsangga', 'ifcmall', 'sewoon', 'seongsumural'] }
+  ];
+
+  function buildPresets() {
+    var box = document.getElementById('preset-routes');
+    if (!box) return;
+    PRESET_ROUTES.forEach(function (r) {
+      var btn = document.createElement('button');
+      btn.className = 'preset-route';
+      btn.type = 'button';
+      btn.innerHTML = '<span class="pr-icon">' + r.icon + '</span><span><span class="pr-name">' + esc(r.name) + '</span><br><span class="pr-sub">' + esc(r.sub) + '</span></span>';
+      (function (rr) { btn.addEventListener('click', function () { usePreset(rr); }); })(r);
+      box.appendChild(btn);
+    });
+  }
+
+  function usePreset(rr) {
+    route.mode = false;
+    route.targetFolder = null;
+    route.ids = rr.ids.slice();
+    openRouteDrawer();
+    syncRouteSelectionUI();
+    setRouteMsg('🎫 已载入预设路线「' + rr.name + '」，正在规划…');
+    render();
+    setTimeout(planRoute, 250);
+  }
+
   function naverMapUrl(p) {
     var q = p.nameKo || p.addressKo || p.name;
     return 'https://map.naver.com/p/search/' + encodeURIComponent(q);
@@ -1275,6 +1416,8 @@
     var navB = byId('dp-naver'); if (navB) navB.addEventListener('click', function () { if (curSpot) window.open(naverMapUrl(curSpot), '_blank'); });
     var goB = byId('dp-google'); if (goB) goB.addEventListener('click', function () { if (curSpot) window.open(googleMapUrl(curSpot), '_blank'); });
     var favB = byId('dp-fav'); if (favB) favB.addEventListener('click', toggleFav);
+    var hr = byId('hdr-roulette'); if (hr) hr.addEventListener('click', roulette);
+    var fr = byId('fab-roulette'); if (fr) fr.addEventListener('click', roulette);
     var fb = byId('fab-bucket'); if (fb) fb.addEventListener('click', openBucket);
     var bc = byId('bucket-close'); if (bc) bc.addEventListener('click', closeBucket);
     var bclear = byId('bucket-clear'); if (bclear) bclear.addEventListener('click', clearBucket);
@@ -1286,6 +1429,7 @@
       }
     });
     renderBucketCount();
+    buildPresets();
   }
 
   /* ===== 供账号/路线集模块调用的接口（NCTMap API） ===== */
@@ -1312,7 +1456,8 @@
     plan: function () { planRoute(); },
     getLastOrder: function () { return route.lastOrder ? route.lastOrder.slice() : null; },
     findPlace: function (id) { var p = findPlace(id); return p ? { id: p.id, name: p.name } : null; },
-    getHistoryCount: function () { return routeHistory.length; }
+    getHistoryCount: function () { return routeHistory.length; },
+    roulette: function () { roulette(); }
   };
 
   document.addEventListener('DOMContentLoaded', function () {
