@@ -655,25 +655,86 @@
   }
 
   /* 地理编码：优先 Photon（国内/多数网络可用），失败回退 Nominatim */
+  function validCoords(lat, lng) {
+    var la = Number(lat), ln = Number(lng);
+    return lat !== null && lat !== '' && lng !== null && lng !== '' &&
+      isFinite(la) && isFinite(ln) && la >= 33 && la <= 39 && ln >= 124 && ln <= 132;
+  }
+  var ADDRESS_ALIASES = [
+    [/首尔特别市|首尔|서울특별시|서울/g, 'Seoul'],
+    [/江南区|강남구/g, 'Gangnam-gu'],
+    [/城东区|성동구/g, 'Seongdong-gu'],
+    [/龙山区|용산구/g, 'Yongsan-gu'],
+    [/麻浦区|마포구/g, 'Mapo-gu'],
+    [/松坡区|송파구/g, 'Songpa-gu'],
+    [/钟路区|종로구/g, 'Jongno-gu'],
+    [/中区|중구/g, 'Jung-gu'],
+    [/广津区|광진구/g, 'Gwangjin-gu'],
+    [/永登浦区|영등포구/g, 'Yeongdeungpo-gu'],
+    [/三成洞|삼성동/g, 'Samseong-dong Gangnam-gu'],
+    [/圣水洞|성수동/g, 'Seongsu-dong Seongdong-gu'],
+    [/汉南洞|한남동/g, 'Hannam-dong Yongsan-gu'],
+    [/梨泰院|이태원/g, 'Itaewon Yongsan-gu'],
+    [/延南洞|연남동/g, 'Yeonnam-dong Mapo-gu'],
+    [/弘大|홍대/g, 'Hongdae Mapo-gu'],
+    [/明洞|명동/g, 'Myeongdong Jung-gu'],
+    [/狎鸥亭|압구정/g, 'Apgujeong Gangnam-gu'],
+    [/清潭洞|청담동/g, 'Cheongdam-dong Gangnam-gu'],
+    [/新沙洞|신사동/g, 'Sinsa-dong Gangnam-gu'],
+    [/论岘洞|논현동/g, 'Nonhyeon-dong Gangnam-gu'],
+    [/驿三洞|역삼동/g, 'Yeoksam-dong Gangnam-gu'],
+    [/蚕室|잠실/g, 'Jamsil Songpa-gu'],
+    [/东大门|동대문/g, 'Dongdaemun Jongno-gu'],
+    [/乙支路|을지로/g, 'Euljiro Jung-gu'],
+    [/汝矣岛|여의도/g, 'Yeouido Yeongdeungpo-gu'],
+    [/合井|합정/g, 'Hapjeong Mapo-gu'],
+    [/望远|망원/g, 'Mangwon Mapo-gu'],
+    [/安国|안국/g, 'Anguk Jongno-gu'],
+    [/北村|북촌/g, 'Bukchon Jongno-gu']
+  ];
+  function addressVariants(q) {
+    var raw = String(q || '').trim();
+    if (!/[\u3400-\u9fff]/.test(raw)) return [raw];
+    var translated = raw;
+    ADDRESS_ALIASES.forEach(function (pair) { translated = translated.replace(pair[0], pair[1]); });
+    if (translated !== raw) {
+      if (!/Seoul/i.test(translated)) translated += ' Seoul';
+      return [translated.replace(/\s+/g, ' ').trim()];
+    }
+    return [raw];
+  }
   function geoCode(q, cb) {
-    var url1 = 'https://photon.komoot.io/api/?limit=1&countrycode=KR&q=' + encodeURIComponent(q);
-    fetch(url1)
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        if (j && j.features && j.features.length) {
-          var c = j.features[0].geometry.coordinates;
-          cb({ lat: c[1], lng: c[0] });
-        } else { cb(null); }
-      })
-      .catch(function () {
-        fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ko&q=' + encodeURIComponent(q))
-          .then(function (r) { return r.json(); })
-          .then(function (arr) {
-            if (arr && arr.length && arr[0].lat) cb({ lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon) });
-            else cb(null);
-          })
-          .catch(function () { cb(null); });
-      });
+    var variants = addressVariants(q);
+    function tryVariant(index) {
+      if (index >= variants.length) { cb(null); return; }
+      var query = variants[index];
+      var url1 = 'https://photon.komoot.io/api/?limit=1&countrycode=KR&q=' + encodeURIComponent(query);
+      fetch(url1)
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j && j.features && j.features.length) {
+            var c = j.features[0].geometry.coordinates;
+            if (c && validCoords(c[1], c[0])) { cb({ lat: Number(c[1]), lng: Number(c[0]) }); return; }
+          }
+          fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ko&countrycodes=kr&q=' + encodeURIComponent(query))
+            .then(function (r) { return r.json(); })
+            .then(function (arr) {
+              if (arr && arr.length && validCoords(arr[0].lat, arr[0].lon)) cb({ lat: Number(arr[0].lat), lng: Number(arr[0].lon) });
+              else tryVariant(index + 1);
+            })
+            .catch(function () { tryVariant(index + 1); });
+        })
+        .catch(function () {
+          fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ko&countrycodes=kr&q=' + encodeURIComponent(query))
+            .then(function (r) { return r.json(); })
+            .then(function (arr) {
+              if (arr && arr.length && validCoords(arr[0].lat, arr[0].lon)) cb({ lat: Number(arr[0].lat), lng: Number(arr[0].lon) });
+              else tryVariant(index + 1);
+            })
+            .catch(function () { tryVariant(index + 1); });
+        });
+    }
+    tryVariant(0);
   }
 
   /* 从文本中匹配地铁站：先精确匹配，再在韩/中文站名中做子串匹配 */
@@ -1116,6 +1177,7 @@
     }
     apMsg('🔄 正在定位…', true);
     var finish = function (coords) {
+      if (!coords || !validCoords(coords.lat, coords.lng)) { apMsg('⚠️ 未能获得有效坐标，请粘贴 Naver Map 链接或在地图上点选位置。', false); return; }
       var p = coords;
       p.id = 'custom_' + Date.now();
       p.custom = true;
@@ -1140,8 +1202,8 @@
       setRouteMsg('✅ 已添加自定义地点「' + esc(p.name || p.nameKo) + '」，已保存到本浏览器（刷新后仍在）。');
     };
     var pasted = parseNaverPaste(addr + ' ' + nameKo + ' ' + name);
-    if (pasted && isFinite(pasted.lat) && isFinite(pasted.lng)) { lat = pasted.lat; lng = pasted.lng; }
-    if (isFinite(lat) && isFinite(lng)) { finish({ lat: lat, lng: lng }); return; }
+    if (pasted && validCoords(pasted.lat, pasted.lng)) { lat = Number(pasted.lat); lng = Number(pasted.lng); }
+    if (validCoords(lat, lng)) { finish({ lat: Number(lat), lng: Number(lng) }); return; }
     var addressQuery = addr || nameKo || name;
     var fallbackQueries = [];
     if (addressQuery !== nameKo && nameKo) fallbackQueries.push(nameKo);
@@ -1154,7 +1216,7 @@
       }
       var sid = stationFromText(station);
       var sc = sid && TRANSIT && TRANSIT.stationCoords ? TRANSIT.stationCoords[sid] : null;
-      if (sc && isFinite(sc[0]) && isFinite(sc[1])) { finish({ lat: sc[0], lng: sc[1] }); return; }
+      if (sc && validCoords(sc[0], sc[1])) { finish({ lat: Number(sc[0]), lng: Number(sc[1]) }); return; }
       apMsg('⚠️ 地址没有识别到坐标。可以：① 粘贴 Naver Map 分享链接；② 点击「在地图上点选坐标」；③ 把地址写得更完整（推荐韩文道路名+门牌号）。', false);
     }
     apMsg('🔄 正在按地址定位…', true);
