@@ -15,9 +15,18 @@
     if (state.token) opts.headers['Authorization'] = 'Bearer ' + state.token;
     if (opts.body && typeof opts.body !== 'string') opts.body = JSON.stringify(opts.body);
     if (window.NCTLocalAccount && window.NCTLocalAccount.available()) return window.NCTLocalAccount.api(path, opts);
+    function fallbackLocal(err) {
+      if (!(window.NCTLocalAccount && window.NCTLocalAccount.api)) throw err;
+      var status = err && err.status;
+      if (status && status !== 404 && status !== 502 && status !== 503) throw err;
+      return window.NCTLocalAccount.api(path, opts);
+    }
     return fetch(base + path, opts).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || ('请求失败 ' + r.status)); return j; });
-    });
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error(j.error || ('请求失败 ' + r.status)); e.status = r.status; throw e; }
+        return j;
+      });
+    }).catch(fallbackLocal);
   }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]; }); }
