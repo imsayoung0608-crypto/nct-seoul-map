@@ -191,7 +191,7 @@
 
   function safeImageSrc(value) {
     var src = String(value || '');
-    return /^(https?:\/\/|data:image\/)/i.test(src) ? src : '';
+    return /^(https?:\/\/|data:image\/|\.?\/?assets\/)/i.test(src) ? src : '';
   }
   function safeExternalUrl(value) {
     var url = String(value || '');
@@ -1211,7 +1211,7 @@
         var fallbackUrl = safeImageSrc(item.original);
         var caption = item.title || ('地点图片 ' + (index + 1));
         var credit = (item.provider || '图片来源') + (item.context === 'member-related' ? ' · 成员相关' : ' · 店面/地点');
-        h.push('<figure class="dp-gallery-item" data-image-context="' + esc(item.context || '') + '">');
+        h.push('<figure class="dp-gallery-item" data-image-context="' + esc(item.context || '') + '" data-place-id="' + esc(p.id) + '" data-image-src="' + esc(item._sourceKey || item.src) + '" data-image-index="' + index + '" data-image-edited="' + (item._edited ? '1' : '') + '">');
         h.push(sourceUrl ? '<a href="' + esc(sourceUrl) + '" target="_blank" rel="noopener">' : '<span>');
         h.push('<img src="' + esc(item.src) + '" data-fallback="' + esc(fallbackUrl) + '" alt="' + esc(p.name + ' · ' + caption) + '" loading="lazy">');
         h.push(sourceUrl ? '</a>' : '</span>');
@@ -1225,6 +1225,7 @@
     }
     h.push('<button type="button" class="dp-image-btn" data-place-image-id="' + esc(p.id) + '">🖼 上传我的图片</button>');
     h.push('<button type="button" class="dp-image-btn" data-place-xhs-id="' + esc(p.id) + '">🔗 导入小红书链接</button>');
+    h.push('<button type="button" class="dp-image-btn" data-place-images-reset="' + esc(p.id) + '">↺ 恢复全部图片</button>');
     if (p.image) h.push('<button type="button" class="dp-image-btn dp-image-remove" data-place-image-remove="' + esc(p.id) + '">移除我的上传</button>');
     h.push('<div class="dp-title">' + esc(p.name) + '</div>');
     if (p.nameKo) h.push('<div class="dp-ko">' + esc(p.nameKo) + '</div>');

@@ -37,3 +37,8 @@
 .needs-person-review img{filter:blur(12px);transform:scale(1.04)}
 .person-review-cover{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:rgba(5,8,6,.45);color:#eaffd5;cursor:pointer;text-align:center;padding:12px}
 .person-review-cover span{font-size:13px;font-weight:700;color:#c2f82c}.person-review-cover small{font-size:10px;color:#c7d2ca}
+
+.dp-item-tools{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.dp-item-tools button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#dfe8e1;border-radius:6px;padding:4px 7px;font-size:10px;cursor:pointer}
+.dp-item-tools button:hover{border-color:#c2f82c;color:#c2f82c}
+.dp-item-tools .dp-item-delete{color:#ff9aac;border-color:rgba(255,84,112,.28)}

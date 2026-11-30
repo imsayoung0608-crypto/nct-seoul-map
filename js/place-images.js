@@ -3,6 +3,9 @@
   'use strict';
   var KEY = 'nct_place_images_xhs_v3';
   var XHS_KEY = 'nct_place_xhs_images_v1';
+  var ITEM_KEY = 'nct_place_image_item_overrides_v1';
+  var itemOverrides = {};
+  try { itemOverrides = JSON.parse(localStorage.getItem(ITEM_KEY) || '{}') || {}; } catch (e) { itemOverrides = {}; }
   var xhsMap = {};
   try { xhsMap = JSON.parse(localStorage.getItem(XHS_KEY) || '{}') || {}; } catch (e) { xhsMap = {}; }
 try { localStorage.removeItem('nct_place_images_v1'); localStorage.removeItem('nct_place_images_v2'); } catch (e) {}
@@ -13,8 +16,16 @@ try { localStorage.removeItem('nct_place_images_v1'); localStorage.removeItem('n
     PLACES.forEach(function (p) {
       if (imageMap[p.id]) p.image = imageMap[p.id];
       var entry = curated[p.id];
-      if (entry && Array.isArray(entry.images) && entry.images.length) p.images = entry.images.slice();
-      if (xhsMap[p.id]) p.images = [xhsMap[p.id]].concat(p.images || []);
+      if (entry && Array.isArray(entry.images) && entry.images.length) p.images = entry.images.map(function(x){ return Object.assign({}, x); });
+      if (xhsMap[p.id]) p.images = [Object.assign({}, xhsMap[p.id])].concat(p.images || []);
+      p.images = (p.images || []).map(function(item){
+        var sourceKey = item._sourceKey || item.src;
+        var ov = itemOverrides[p.id + '|' + sourceKey];
+        if (ov && ov.deleted) return null;
+        item._sourceKey = sourceKey;
+        if (ov && ov.src) { item.src = ov.src; item._edited = true; }
+        return item;
+      }).filter(Boolean);
     });
   }
   applyImages();
@@ -40,6 +51,7 @@ try { localStorage.removeItem('nct_place_images_v1'); localStorage.removeItem('n
   }, true);
   function saveMap() { try { localStorage.setItem(KEY, JSON.stringify(imageMap)); return true; } catch (e) { return false; } }
   function saveXhs() { try { localStorage.setItem(XHS_KEY, JSON.stringify(xhsMap)); return true; } catch (e) { return false; } }
+  function saveItemOverrides() { try { localStorage.setItem(ITEM_KEY, JSON.stringify(itemOverrides)); return true; } catch (e) { return false; } }
   function compressImage(file) {
     return new Promise(function (resolve, reject) {
       if (!file || !file.type || file.type.indexOf('image/') !== 0) return reject(new Error('请选择图片文件'));
@@ -74,6 +86,32 @@ try { localStorage.removeItem('nct_place_images_v1'); localStorage.removeItem('n
     var input = document.getElementById('place-image-input');
     if (!input) { input = document.createElement('input'); input.type = 'file'; input.id = 'place-image-input'; input.accept = 'image/*'; input.hidden = true; document.body.appendChild(input); }
     var targetId = null;
+    var itemTarget = null;
+    function attachItemTools(root) {
+      (root || document).querySelectorAll('.dp-gallery-item').forEach(function (fig) {
+        var cap = fig.querySelector('figcaption');
+        if (!cap || cap.querySelector('.dp-item-tools')) return;
+        var placeId = fig.getAttribute('data-place-id');
+        var source = fig.getAttribute('data-image-src');
+        if (!placeId || !source) return;
+        var box = document.createElement('div'); box.className = 'dp-item-tools';
+        var replace = document.createElement('button'); replace.type = 'button'; replace.textContent = '换图'; replace.className = 'dp-item-edit';
+        replace.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); itemTarget = { placeId: placeId, source: source }; targetId = null; input.value = ''; input.click(); });
+        var del = document.createElement('button'); del.type = 'button'; del.textContent = '删除'; del.className = 'dp-item-delete';
+        del.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); itemOverrides[placeId + '|' + source] = { deleted: true }; if (saveItemOverrides()) { notify('已删除这张图片，可通过“恢复全部图片”找回'); setTimeout(function () { location.reload(); }, 300); } });
+        box.appendChild(replace); box.appendChild(del);
+        if (fig.getAttribute('data-image-edited') === '1') {
+          var restore = document.createElement('button'); restore.type = 'button'; restore.textContent = '恢复原图'; restore.className = 'dp-item-reset';
+          restore.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); delete itemOverrides[placeId + '|' + source]; saveItemOverrides(); setTimeout(function () { location.reload(); }, 250); });
+          box.appendChild(restore);
+        }
+        cap.appendChild(box);
+      });
+    }
+    attachItemTools(document);
+    document.addEventListener('nct:detail-rendered', function () { attachItemTools(document); });
+    var toolsObserver = new MutationObserver(function () { attachItemTools(document); });
+    var dpBody = document.getElementById('dp-body'); if (dpBody) toolsObserver.observe(dpBody, { childList: true, subtree: true });
     document.addEventListener('click', function (e) {
       var setBtn = e.target.closest ? e.target.closest('[data-place-image-id]') : null;
       if (setBtn) { targetId = setBtn.getAttribute('data-place-image-id'); input.value = ''; input.click(); return; }
@@ -91,6 +129,12 @@ try { localStorage.removeItem('nct_place_images_v1'); localStorage.removeItem('n
         }).catch(function (err) { notify((err.message || '读取失败') + '；静态版请改为上传笔记截图'); });
         return;
       }
+      var resetBtn = e.target.closest ? e.target.closest('[data-place-images-reset]') : null;
+      if (resetBtn) {
+        var resetId = resetBtn.getAttribute('data-place-images-reset');
+        Object.keys(itemOverrides).forEach(function (k) { if (k.indexOf(resetId + '|') === 0) delete itemOverrides[k]; });
+        saveItemOverrides(); notify('已恢复该地点的全部图片'); setTimeout(function () { location.reload(); }, 250); return;
+      }
       var removeBtn = e.target.closest ? e.target.closest('[data-place-image-remove]') : null;
       if (removeBtn) {
         var id = removeBtn.getAttribute('data-place-image-remove');
@@ -103,10 +147,18 @@ try { localStorage.removeItem('nct_place_images_v1'); localStorage.removeItem('n
     });
     input.addEventListener('change', async function () {
       var file = input.files && input.files[0];
-      if (!file || !targetId) return;
+      if (!file) return;
       try {
         notify('正在压缩并保存图片…');
         var dataUrl = await compressImage(file);
+        if (itemTarget) {
+          itemOverrides[itemTarget.placeId + '|' + itemTarget.source] = { src: dataUrl };
+          if (!saveItemOverrides()) throw new Error('浏览器存储空间不足，请换一张更小的图片');
+          notify('这张图片已替换，正在刷新…');
+          setTimeout(function () { location.reload(); }, 300);
+          return;
+        }
+        if (!targetId) return;
         imageMap[targetId] = dataUrl;
         if (!saveMap()) { delete imageMap[targetId]; throw new Error('浏览器存储空间不足，请换一张更小的图片'); }
         var place = PLACES.filter(function (p) { return p.id === targetId; })[0];
