@@ -11,6 +11,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var MOBILE = window.matchMedia('(max-width: 767.98px)');
+  var SHEET_MOBILE = window.matchMedia('(max-width: 767.98px), (orientation: landscape) and (max-height: 600px)');
   var PEEK_H = 128;               // 收起高度（与 app.css --peek-h 保持一致）
   var MAX_TOP = 108;              // 全屏时距顶部悬浮栏的余量
 
@@ -37,7 +38,7 @@
   }
 
   function cycleSheet() {
-    if (!sheet || !MOBILE.matches) return;
+    if (!sheet || !SHEET_MOBILE.matches) return;
     setSheetState(nextState(sheet.dataset.state || 'peek'));
   }
 
@@ -61,7 +62,7 @@
   }
 
   /* ---------- 抓手拖动调整高度（移动端） ---------- */
-  if (grip && sheet && MOBILE.matches) {
+  if (grip && sheet) {
     var drag = { on: false, startY: 0, startH: 0 };
     function onDown(ev, y) {
       drag.on = true;
@@ -90,7 +91,7 @@
       setSheetState(state);
       document.body.style.userSelect = '';
     }
-    grip.addEventListener('pointerdown', function (e) { if (e.button === 0) onDown(e, e.clientY); });
+    grip.addEventListener('pointerdown', function (e) { if (e.button === 0 && SHEET_MOBILE.matches) onDown(e, e.clientY); });
     grip.addEventListener('pointermove', function (e) { if (drag.on) onMove(e.clientY); });
     grip.addEventListener('pointerup', onUp);
     grip.addEventListener('pointercancel', onUp);
@@ -99,7 +100,7 @@
   /* ---------- 浮动按钮：随抽屉高度自动上移（移动端） ---------- */
   function syncFab(knownH) {
     if (!fabStack) return;
-    if (!MOBILE.matches) { fabStack.style.bottom = ''; return; }
+    if (!SHEET_MOBILE.matches) { fabStack.style.bottom = ''; return; }
     var h = knownH || (sheet ? sheet.offsetHeight : PEEK_H);
     if (!knownH && sheet && sheet.dataset.state === 'peek') h = PEEK_H;
     fabStack.style.bottom = (h + 12) + 'px';

@@ -641,3 +641,22 @@ button { font-family: inherit; }
   #bucket-drawer:not(.open){ transform:translateX(calc(100vw + 100%)) !important; }
   #bucket-drawer.open{ transform:translateX(0) !important; }
 }
+
+/* Landscape compact draggable sheet: phone landscape no longer uses the fixed right column. */
+@media (orientation: landscape) and (max-height: 600px){
+  #sheet{
+    top:auto !important; left:8px !important; right:8px !important; bottom:max(8px,var(--safe-b)) !important;
+    width:auto !important; height:var(--peek-h,128px) !important; min-height:0 !important; max-height:calc(100dvh - 72px) !important;
+    border-radius:22px !important; border:1px solid var(--glass-border) !important;
+    box-shadow:0 -12px 46px rgba(0,0,0,.6) !important; overflow:hidden !important;
+  }
+  #sheet.expanded{height:min(230px,calc(100dvh - 86px)) !important;}
+  #sheet.full{height:calc(100dvh - 76px) !important;}
+  #sheet .sheet-grip{display:flex !important; padding:7px 0 1px !important;}
+  #sheet .sheet-head{padding:5px 14px 8px !important; cursor:grab !important;}
+  #sheet .sheet-chev{display:block !important;}
+  #sheet .quickchips{display:flex !important;}
+  #sheet .sheet-body{display:none !important; padding:4px 12px calc(12px + var(--safe-b)) !important;}
+  #sheet.expanded .sheet-body,#sheet.full .sheet-body{display:block !important;}
+  #map-fabs{display:flex !important; right:14px !important;}
+}
