@@ -54,7 +54,7 @@
       if(password.length<8) return out(400,{error:'密码至少 8 位'});
       if(lower(password)===lower(username)) return out(400,{error:'密码不能与用户名相同'});
       if(question.length<2||answer.length<2) return out(400,{error:'请设置找回问题与答案'});
-      if(userByName(db,username)) return out(409,{error:'用户名已存在'});
+      if(userByName(db,username)) return out(409,{error:'用户名已存在，请直接登录'});
       var salt=randomHex(16), asalt=randomHex(16), id=next(db,'user');
       var user={id:id,username:username,salt:salt,pass_hash:await passHash(password,salt),question:question,answer_salt:asalt,answer_hash:await answerHash(answer,asalt),created_at:now()};
       db.users.push(user); var token='local-'+randomHex(20); db.sessions[token]=id; return out(201,{token:token,user:publicUser(user)});

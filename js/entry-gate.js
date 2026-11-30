@@ -63,7 +63,15 @@
       var q=$('neo-reg-q').value.trim(), a=$('neo-reg-a').value.trim();
       if(!q||a.length<2){ setMsg('neo-reg-msg','请设置找回问题与答案',false); return; }
       var btn=registerForm.querySelector('button[type="submit"]'); if(btn) btn.disabled=true; setMsg('neo-reg-msg','正在创建账号…',true);
-      window.NCTAccount.register({username:$('neo-reg-user').value.trim(),password:$('neo-reg-pass').value,question:q,answer:a}).then(function(user){ enterApp('user'); if(user) { var b=$('acct-btn'); if(b) b.textContent='👤 '+user.username; } }).catch(function(err){ setMsg('neo-reg-msg',err.message||'注册失败',false); }).then(function(){ if(btn) btn.disabled=false; });
+      var submittedUser=$('neo-reg-user').value.trim();
+      window.NCTAccount.register({username:submittedUser,password:$('neo-reg-pass').value,question:q,answer:a}).then(function(user){ setMsg('neo-reg-msg','注册成功',true); enterApp('user'); if(user) { var b=$('acct-btn'); if(b) b.textContent='👤 '+user.username; } }).catch(function(err){
+        var em=err.message||'注册失败';
+        if(/已存在|already/i.test(em)){
+          switchMode('login');
+          var lu=$('neo-login-user'); if(lu) lu.value=submittedUser;
+          setMsg('neo-login-msg','该用户名已经存在，请直接输入密码登录',false);
+        } else setMsg('neo-reg-msg',em,false);
+      }).then(function(){ if(btn) btn.disabled=false; });
     });
   }
   if (loginForm) {
