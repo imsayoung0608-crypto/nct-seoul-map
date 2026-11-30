@@ -1493,3 +1493,18 @@
 
 
 
+
+/* 横屏/旋转时打卡清单默认收起，只保留 ❤️ 小按钮。 */
+(function(){
+  'use strict';
+  function collapseBucketOnLandscape(){
+    var d=document.getElementById('bucket-drawer');
+    if(!d) return;
+    d.classList.remove('open');
+    d.setAttribute('aria-hidden','true');
+  }
+  window.addEventListener('orientationchange',function(){setTimeout(collapseBucketOnLandscape,250);});
+  window.addEventListener('resize',function(){if(window.innerWidth>window.innerHeight)setTimeout(collapseBucketOnLandscape,120);});
+  var mq=window.matchMedia&&window.matchMedia('(orientation: landscape)');
+  if(mq&&mq.addEventListener)mq.addEventListener('change',collapseBucketOnLandscape);
+})();

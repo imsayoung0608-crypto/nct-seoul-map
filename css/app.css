@@ -625,3 +625,19 @@ button { font-family: inherit; }
   backdrop-filter: none !important;
 }
 .dp-scrim.show { opacity: 1; }
+
+/* Bucket drawer closed-state hardening: never show an edge strip in landscape/desktop. */
+#bucket-drawer:not(.open){
+  visibility:hidden !important;
+  opacity:0 !important;
+  pointer-events:none !important;
+}
+#bucket-drawer.open{
+  visibility:visible !important;
+  opacity:1 !important;
+  pointer-events:auto !important;
+}
+@media (min-width:768px){
+  #bucket-drawer:not(.open){ transform:translateX(calc(100vw + 100%)) !important; }
+  #bucket-drawer.open{ transform:translateX(0) !important; }
+}
