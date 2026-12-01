@@ -10,6 +10,7 @@
   /* 地图图源：Naver 真实路网为默认；任一路网瓦片连续失败时自动切换，避免出现空白地图。 */
   var tileLayer = null;
   var fallbackTileLayer = null;
+  var localFallbackLayer = null;
   var tileProviderIdx = 0;
   var tileSwitchCount = 0;
   var MAP_PROVIDER_KEY = 'nct_base_map_provider_v2';
@@ -298,6 +299,19 @@
     var savedIdx = providerIndexById(savedId);
     tileProviderIdx = savedIdx >= 0 ? savedIdx : providerIndexById('naver');
     if (tileProviderIdx < 0) tileProviderIdx = 0;
+    /* 本地首尔路网图作为最终兜底：外网瓦片全部失败时，缩放仍能看到地图。 */
+    if (!map.getPane('seoulLocalFallback')) {
+      var localPane = map.createPane('seoulLocalFallback');
+      localPane.style.zIndex = 180;
+      localPane.style.pointerEvents = 'none';
+    }
+    localFallbackLayer = L.imageOverlay('assets/seoul-road-fallback.jpg', [[37.39, 126.70], [37.73, 127.23]], {
+      pane: 'seoulLocalFallback',
+      opacity: 1,
+      interactive: false,
+      alt: '首尔本地备用路网'
+    }).addTo(map);
+
     /* 始终铺一层稳定的高清路网作为兜底。Naver 加载成功时盖在上方，失败时下面仍有完整地图。 */
     var fallbackProvider = TILE_PROVIDERS[providerIndexById('esri')];
     fallbackTileLayer = L.tileLayer(fallbackProvider.url, {
