@@ -12,9 +12,10 @@
   var tileProviderIdx = 0;
   var tileSwitchCount = 0;
   var TILE_PROVIDERS = [
+    { name: '高德卫星', url: 'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', subdomains: '1234', attr: '&copy; 高德地图' },
+    { name: '首尔虚拟地图', virtual: true, attr: '首尔行政区边界：KOSTAT / southkorea-seoul-maps' },
     { name: 'OSM', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' },
-    { name: 'Carto', url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>', subdomains: 'abcd' },
-    { name: 'OSM France', url: 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', attr: '&copy; OpenStreetMap France', subdomains: 'abc' },
+    { name: 'Carto', url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', attr: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd' },
     { name: 'Esri', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attr: 'Tiles &copy; Esri' }
   ];
 
@@ -100,9 +101,22 @@
     return true;
   }
 
+  var VirtualGridLayer = L.GridLayer.extend({
+    createTile: function (coords) {
+      var tile = document.createElement('canvas');
+      tile.width = tile.height = 256;
+      var ctx = tile.getContext('2d');
+      ctx.fillStyle = '#080c09'; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(132,232,44,.09)'; ctx.lineWidth = 1;
+      for (var i = 0; i <= 256; i += 32) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(132,232,44,.12)'; ctx.font = '11px sans-serif'; ctx.fillText('SEOUL NEO MAP', 12, 24);
+      return tile;
+    }
+  });
   function makeTileLayer(provider) {
     var opts = { maxZoom: 19, attribution: provider.attr };
     if (provider.subdomains) opts.subdomains = provider.subdomains;
+    if (provider.virtual) return new VirtualGridLayer(opts);
     return L.tileLayer(provider.url, opts);
   }
 
@@ -132,7 +146,9 @@
     if (typeof Image === 'undefined') return;
     var currentHealthy = false;
     var switched = false;
+    if (TILE_PROVIDERS[tileProviderIdx] && TILE_PROVIDERS[tileProviderIdx].virtual) return;
     TILE_PROVIDERS.forEach(function (p, i) {
+      if (!p.url) return;
       var url = p.url
         .replace(/{s}/, p.subdomains ? p.subdomains.charAt(0) : 'a')
         .replace(/{z}/, '2').replace(/{x}/, '2').replace(/{y}/, '1').replace(/{r}/, '');
@@ -160,7 +176,7 @@
     route.layer = L.layerGroup().addTo(map);
     // 移动端/字体/布局变化后修正地图尺寸，避免地图不渲染
     setTimeout(function () { map.invalidateSize(); }, 300);
-    setTimeout(function () { probeTiles(); }, 2000);
+    window.addEventListener('offline', function () { switchTileProviderTo(1); });
     window.addEventListener('resize', function () { map.invalidateSize(); });
     window.addEventListener('orientationchange', function () { setTimeout(function () { map.invalidateSize(); }, 250); });
   }
