@@ -175,10 +175,14 @@
       options: { position: 'bottomleft' },
       onAdd: function () {
         var box=L.DomUtil.create('div','base-map-control');
-        box.innerHTML='<label>底图 <select id="base-map-select">'+TILE_PROVIDERS.map(function(p,i){return '<option value="'+i+'">'+esc(p.name)+'</option>';}).join('')+'</select></label>';
+        box.innerHTML='<label title="Naver/Apple 官方地图不允许嵌入，将打开新窗口">底图 <select id="base-map-select">'+TILE_PROVIDERS.map(function(p,i){return '<option value="'+i+'">'+esc(p.name)+'</option>';}).join('')+'<option value="naver">Naver Map（新窗口）</option><option value="apple">Apple Maps（新窗口）</option></select></label>';
         var sel=box.querySelector('select');sel.value=String(tileProviderIdx);
         L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);
-        sel.addEventListener('change',function(){tileSwitchCount=0;switchTileProviderTo(Number(sel.value));});
+        sel.addEventListener('change',function(){
+          if(sel.value==='naver'){window.open('https://map.naver.com/p/search/'+encodeURIComponent('서울'),'_blank','noopener');sel.value=String(tileProviderIdx);return;}
+          if(sel.value==='apple'){window.open('https://maps.apple.com/?q='+encodeURIComponent('Seoul'),'_blank','noopener');sel.value=String(tileProviderIdx);return;}
+          tileSwitchCount=0;switchTileProviderTo(Number(sel.value));
+        });
         return box;
       }
     });
