@@ -9,6 +9,7 @@
   var route = { mode: false, ids: [], layer: null, targetFolder: null, lastPlan: null, historySuppress: false };
   /* 地图图源：Naver 真实路网为默认；任一路网瓦片连续失败时自动切换，避免出现空白地图。 */
   var tileLayer = null;
+  var fallbackTileLayer = null;
   var tileProviderIdx = 0;
   var tileSwitchCount = 0;
   var MAP_PROVIDER_KEY = 'nct_base_map_provider_v2';
@@ -204,7 +205,8 @@
       maxNativeZoom: provider.maxNativeZoom || provider.maxZoom || 19,
       attribution: provider.attr,
       updateWhenIdle: false,
-      keepBuffer: 3
+      keepBuffer: 3,
+      zIndex: 2
     };
     if (provider.subdomains) opts.subdomains = provider.subdomains;
     if (provider.hybridAfterZoom != null) opts.hybridAfterZoom = provider.hybridAfterZoom;
@@ -296,6 +298,15 @@
     var savedIdx = providerIndexById(savedId);
     tileProviderIdx = savedIdx >= 0 ? savedIdx : providerIndexById('naver');
     if (tileProviderIdx < 0) tileProviderIdx = 0;
+    /* 始终铺一层稳定的高清路网作为兜底。Naver 加载成功时盖在上方，失败时下面仍有完整地图。 */
+    var fallbackProvider = TILE_PROVIDERS[providerIndexById('esri')];
+    fallbackTileLayer = L.tileLayer(fallbackProvider.url, {
+      maxZoom: fallbackProvider.maxZoom,
+      maxNativeZoom: fallbackProvider.maxNativeZoom,
+      updateWhenIdle: false,
+      keepBuffer: 3,
+      zIndex: 1
+    }).addTo(map);
     tileLayer = makeTileLayer(TILE_PROVIDERS[tileProviderIdx]);
     tileLayer.on('tileerror', onTileError);
     tileLayer.on('tileload', function () {
