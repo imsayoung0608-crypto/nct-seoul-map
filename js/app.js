@@ -12,8 +12,8 @@
   var tileProviderIdx = 0;
   var tileSwitchCount = 0;
   var TILE_PROVIDERS = [
-    { name: '高德卫星', url: 'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', subdomains: '1234', attr: '&copy; 高德地图' },
     { name: '首尔虚拟地图', virtual: true, attr: '首尔行政区边界：KOSTAT / southkorea-seoul-maps' },
+    { name: '高德卫星', url: 'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', subdomains: '1234', attr: '&copy; 高德地图' },
     { name: 'OSM', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' },
     { name: 'Carto', url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', attr: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd' },
     { name: 'Esri', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attr: 'Tiles &copy; Esri' }
@@ -128,6 +128,8 @@
     tileLayer = makeTileLayer(next);
     tileLayer.on('tileerror', onTileError);
     tileLayer.addTo(map);
+    var sel=document.getElementById('base-map-select');if(sel)sel.value=String(idx);
+    try{localStorage.setItem('nct_base_map_idx',String(idx));}catch(e){}
     if (window.console) console.log('[map] 切换地图图源: ' + next.name);
   }
 
@@ -138,7 +140,8 @@
   }
 
   function onTileError() {
-    switchTileProvider();
+    // Any external basemap failure falls back to the fully local virtual map.
+    if (tileProviderIdx !== 0) switchTileProviderTo(0);
   }
 
   /* 启动后并行探测各图源：当前图源可用则保持 OSM，否则自动切到第一个可用的（更快） */
@@ -167,16 +170,33 @@
     });
   }
 
+  function addBaseMapControl() {
+    var Ctl = L.Control.extend({
+      options: { position: 'bottomleft' },
+      onAdd: function () {
+        var box=L.DomUtil.create('div','base-map-control');
+        box.innerHTML='<label>底图 <select id="base-map-select">'+TILE_PROVIDERS.map(function(p,i){return '<option value="'+i+'">'+esc(p.name)+'</option>';}).join('')+'</select></label>';
+        var sel=box.querySelector('select');sel.value=String(tileProviderIdx);
+        L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);
+        sel.addEventListener('change',function(){tileSwitchCount=0;switchTileProviderTo(Number(sel.value));});
+        return box;
+      }
+    });
+    new Ctl().addTo(map);
+  }
   function initMap() {
-    map = L.map('map', { zoomControl: true }).setView([37.5665, 126.978], 12);
-    tileLayer = makeTileLayer(TILE_PROVIDERS[0]);
+    map = L.map('map', { zoomControl: true, preferCanvas: false }).setView([37.5665, 126.978], 12);
+    var savedIdx=0;try{var sv=localStorage.getItem('nct_base_map_idx');if(sv!==null&&TILE_PROVIDERS[Number(sv)])savedIdx=Number(sv);}catch(e){}
+    tileProviderIdx=savedIdx;
+    tileLayer = makeTileLayer(TILE_PROVIDERS[tileProviderIdx]);
     tileLayer.on('tileerror', onTileError);
     tileLayer.addTo(map);
+    addBaseMapControl();
     window.__layer = L.layerGroup().addTo(map);
     route.layer = L.layerGroup().addTo(map);
     // 移动端/字体/布局变化后修正地图尺寸，避免地图不渲染
     setTimeout(function () { map.invalidateSize(); }, 300);
-    window.addEventListener('offline', function () { switchTileProviderTo(1); });
+    window.addEventListener('offline', function () { switchTileProviderTo(0); });
     window.addEventListener('resize', function () { map.invalidateSize(); });
     window.addEventListener('orientationchange', function () { setTimeout(function () { map.invalidateSize(); }, 250); });
   }

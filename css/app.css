@@ -660,3 +660,6 @@ button { font-family: inherit; }
   #sheet.expanded .sheet-body,#sheet.full .sheet-body{display:block !important;}
   #map-fabs{display:flex !important; right:14px !important;}
 }
+
+.base-map-control{padding:6px 8px;border:1px solid rgba(194,248,44,.28);border-radius:10px;background:rgba(8,12,9,.88);color:#c9d4cc;font-size:11px;box-shadow:0 8px 24px rgba(0,0,0,.4);backdrop-filter:blur(10px)}
+.base-map-control select{margin-left:5px;border:1px solid rgba(255,255,255,.14);border-radius:6px;background:#111712;color:#eaf4eb;padding:4px 6px;font-size:11px}
