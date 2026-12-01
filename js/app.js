@@ -22,8 +22,8 @@
       url: 'https://map.pstatic.net/nrb/styles/basic/1795758867/{z}/{x}/{y}.png?mt=bg.ol.ts.lko',
       adaptive: true,
       hybridAfterZoom: 12,
-      highZoomUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-      attr: '&copy; <a href="https://map.naver.com/" target="_blank" rel="noopener">NAVER Map</a> · 高清放大 &copy; Esri',
+      highZoomUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      attr: '&copy; <a href="https://map.naver.com/" target="_blank" rel="noopener">NAVER Map</a> · 高清放大 &copy; Esri World Imagery',
       maxNativeZoom: 19,
       maxZoom: 20
     },
@@ -32,7 +32,7 @@
       name: 'Esri 路网',
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
       attr: 'Tiles &copy; Esri',
-      maxNativeZoom: 19,
+      maxNativeZoom: 13,
       maxZoom: 20
     },
     {
