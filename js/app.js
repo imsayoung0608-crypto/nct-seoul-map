@@ -57,7 +57,7 @@
   }
 
   function buildSearchText(p) {
-    var parts = [p.name, p.nameKo, p.type, (p.category === 'spot' ? '拍照打卡点' : '同款店铺'), p.addressKo, p.address, p.station, p.desc];
+    var parts = [p.name, p.nameKo, p.type, (p.category === 'spot' ? '拍照打卡点' : '同款店铺'), p.addressKo, p.address, p.station, p.desc, p.districtKo || '', p.districtZh || '', p.districtEn || ''];
     p.units.forEach(function (u) { if (UNITS[u]) parts.push(UNITS[u].name, UNITS[u].short); });
     p.members.forEach(function (mid) {
       var m = getMember(mid);
@@ -1192,6 +1192,7 @@
       p.station = station;
       p.desc = desc;
       p.source = source;
+      if (window.SEOUL_DISTRICT_LOCATE) { var dd = SEOUL_DISTRICT_LOCATE(p.lat, p.lng); if (dd) { p.districtCode=dd.code; p.districtKo=dd.name; p.districtZh=dd.zh; p.districtEn=dd.name_eng; } }
       customPlaces.push(p);
       indexPlace(p);
       saveCustomPlaces();
@@ -1532,6 +1533,9 @@
     getLastOrder: function () { return route.lastOrder ? route.lastOrder.slice() : null; },
     findPlace: function (id) { var p = findPlace(id); return p ? { id: p.id, name: p.name } : null; },
     getHistoryCount: function () { return routeHistory.length; },
+    getMap: function () { return map; },
+    openPlace: function (id) { var p = findPlace(id); if (p) openSpot(p); },
+    setSearch: function (q) { var el = document.getElementById('search'); if (el) { el.value = q || ''; el.dispatchEvent(new Event('input', { bubbles: true })); } },
     roulette: function () { roulette(); }
   };
 
