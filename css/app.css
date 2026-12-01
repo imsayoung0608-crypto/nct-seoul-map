@@ -458,8 +458,12 @@ button { font-family: inherit; }
     -webkit-overflow-scrolling: touch;
   }
 
-  /* 地图底部 attribution 抬到抽屉之上 */
-  .leaflet-bottom.leaflet-right { bottom: calc(var(--peek-h, 128px) + 8px); }
+  /* 地图底部控件抬到抽屉之上，手机上仍可切换底图 */
+  .leaflet-bottom.leaflet-right,
+  .leaflet-bottom.leaflet-left { bottom: calc(var(--peek-h, 128px) + 8px); }
+  .base-map-control { max-width: calc(100vw - 24px); }
+  .base-map-control label { display: inline-flex; align-items: center; gap: 4px; }
+  .base-map-control select { max-width: 170px; }
 }
 
 /* ============================================================
