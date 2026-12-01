@@ -16,9 +16,12 @@
   var TILE_PROVIDERS = [
     {
       id: 'naver',
-      name: 'Naver 地图（默认）',
+      name: 'Naver 地图（智能高清）',
       url: 'https://map.pstatic.net/nrb/styles/basic/1795758867/{z}/{x}/{y}.png?mt=bg.ol.ts.lko',
-      attr: '&copy; <a href="https://map.naver.com/" target="_blank" rel="noopener">NAVER Map</a>',
+      adaptive: true,
+      hybridAfterZoom: 12,
+      highZoomUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      attr: '&copy; <a href="https://map.naver.com/" target="_blank" rel="noopener">NAVER Map</a> · 高清放大 &copy; Esri',
       maxNativeZoom: 19,
       maxZoom: 20
     },
@@ -179,6 +182,22 @@
     }
   });
 
+  /* Naver 在城市级显示；放大后改用可稳定加载的高清路网，避免缩放时出现空白。 */
+  var NaverAdaptiveLayer = L.TileLayer.extend({
+    getTileUrl: function (coords) {
+      if (coords.z > this.options.hybridAfterZoom) {
+        return L.Util.template(this.options.highZoomUrl, {
+          z: coords.z,
+          x: coords.x,
+          y: coords.y,
+          s: 'a',
+          r: ''
+        });
+      }
+      return L.TileLayer.prototype.getTileUrl.call(this, coords);
+    }
+  });
+
   function makeTileLayer(provider) {
     var opts = {
       maxZoom: provider.maxZoom || 20,
@@ -188,7 +207,10 @@
       keepBuffer: 3
     };
     if (provider.subdomains) opts.subdomains = provider.subdomains;
+    if (provider.hybridAfterZoom != null) opts.hybridAfterZoom = provider.hybridAfterZoom;
+    if (provider.highZoomUrl) opts.highZoomUrl = provider.highZoomUrl;
     if (provider.virtual) return new VirtualGridLayer(opts);
+    if (provider.adaptive) return new NaverAdaptiveLayer(provider.url, opts);
     return L.tileLayer(provider.url, opts);
   }
 
