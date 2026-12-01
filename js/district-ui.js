@@ -31,7 +31,7 @@
   function featureByCode(code){for(var i=0;i<SEOUL_DISTRICTS.features.length;i++)if(SEOUL_DISTRICTS.features[i].properties.code===code)return SEOUL_DISTRICTS.features[i];return null;}
   function closePanel(){var p=$('district-panel');if(p){p.classList.remove('open');p.setAttribute('aria-hidden','true');}}
   function selectDistrict(props,layer){
-    if(!props)return;activeProps=props;if(layer){if(activeLayer&&activeLayer!==layer)geoLayer.resetStyle(activeLayer);activeLayer=layer;layer.setStyle({fillOpacity:.27,weight:3,color:'#c2f82c'});if(map)map.fitBounds(layer.getBounds(),{padding:[24,24]});}
+    if(!props)return;activeProps=props;if(layer){if(activeLayer&&activeLayer!==layer)geoLayer.resetStyle(activeLayer);activeLayer=layer;layer.setStyle({fillOpacity:.055,weight:2.6,color:'#c2f82c',opacity:.92});if(map)map.fitBounds(layer.getBounds(),{padding:[24,24]});}
     buildPanel();renderPanel();var panel=$('district-panel');panel.classList.add('open');panel.setAttribute('aria-hidden','false');
     if(window.NCTMap&&NCTMap.setSearch)NCTMap.setSearch(props.zh);
   }
@@ -63,7 +63,7 @@
     if(geoLayer||!window.L||!window.NCTMap||!NCTMap.getMap)return;
     map=NCTMap.getMap();if(!map||map._loaded===false)return;
     if(!map.getPane('seoulDistricts')){var pane=map.createPane('seoulDistricts');pane.style.zIndex=430;}
-    geoLayer=L.geoJSON(SEOUL_DISTRICTS,{pane:'seoulDistricts',style:function(f){return{color:f.properties.color,weight:1,opacity:.65,fillColor:f.properties.color,fillOpacity:.07};},onEachFeature:function(f,layer){layer.bindTooltip(f.properties.zh+' · '+f.properties.name,{sticky:true,direction:'top'});layer.on('mouseover',function(){if(layer!==activeLayer)layer.setStyle({fillOpacity:.16,weight:2});});layer.on('mouseout',function(){if(layer!==activeLayer)geoLayer.resetStyle(layer);});layer.on('click',function(e){selectDistrict(f.properties,layer);L.DomEvent.stopPropagation(e);});}}).addTo(map);
+    geoLayer=L.geoJSON(SEOUL_DISTRICTS,{pane:'seoulDistricts',style:function(f){return{color:'#84e82c',weight:1.1,opacity:.5,fillColor:'#84e82c',fillOpacity:0};},onEachFeature:function(f,layer){layer.bindTooltip(f.properties.zh+' · '+f.properties.name,{sticky:true,direction:'top'});layer.on('mouseover',function(){if(layer!==activeLayer)layer.setStyle({fillOpacity:.04,weight:1.8,opacity:.82});});layer.on('mouseout',function(){if(layer!==activeLayer)geoLayer.resetStyle(layer);});layer.on('click',function(e){selectDistrict(f.properties,layer);L.DomEvent.stopPropagation(e);});}}).addTo(map);
     var labelLayer=L.layerGroup().addTo(map);SEOUL_DISTRICTS.features.forEach(function(f){var b=L.geoJSON(f).getBounds().getCenter();L.marker(b,{interactive:false,keyboard:false,icon:L.divIcon({className:'district-label-wrap',html:'<span class="district-map-label">'+esc(f.properties.zh)+'</span>',iconSize:[58,18],iconAnchor:[29,9]})}).addTo(labelLayer);});
   }
   function boot(){

@@ -7,17 +7,77 @@
   var markers = {};
   var firstRender = true;
   var route = { mode: false, ids: [], layer: null, targetFolder: null, lastPlan: null, historySuppress: false };
-  /* 地图图源（多源自动切换：OSM 加载失败时换下一个，兼容不同网络环境/国内访问） */
+  /* 地图图源：Naver 真实路网为默认；任一路网瓦片连续失败时自动切换，避免出现空白地图。 */
   var tileLayer = null;
   var tileProviderIdx = 0;
   var tileSwitchCount = 0;
+  var MAP_PROVIDER_KEY = 'nct_base_map_provider_v2';
+  var tileErrorState = { provider: -1, count: 0, since: 0, timer: null };
   var TILE_PROVIDERS = [
-    { name: '首尔虚拟地图', virtual: true, attr: '首尔行政区边界：KOSTAT / southkorea-seoul-maps' },
-    { name: '高德卫星', url: 'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', subdomains: '1234', attr: '&copy; 高德地图' },
-    { name: 'OSM', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' },
-    { name: 'Carto', url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', attr: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd' },
-    { name: 'Esri', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attr: 'Tiles &copy; Esri' }
+    {
+      id: 'naver',
+      name: 'Naver 地图（默认）',
+      url: 'https://map.pstatic.net/nrb/styles/basic/1795758867/{z}/{x}/{y}.png?mt=bg.ol.ts.lko',
+      attr: '&copy; <a href="https://map.naver.com/" target="_blank" rel="noopener">NAVER Map</a>',
+      maxNativeZoom: 19,
+      maxZoom: 20
+    },
+    {
+      id: 'esri',
+      name: 'Esri 路网',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      attr: 'Tiles &copy; Esri',
+      maxNativeZoom: 19,
+      maxZoom: 20
+    },
+    {
+      id: 'osm',
+      name: 'OpenStreetMap',
+      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      attr: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+      maxNativeZoom: 19,
+      maxZoom: 20
+    },
+    {
+      id: 'carto',
+      name: 'Carto 路网',
+      url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+      attr: '&copy; OpenStreetMap &copy; CARTO',
+      subdomains: 'abcd',
+      maxNativeZoom: 20,
+      maxZoom: 20
+    },
+    {
+      id: 'amap',
+      name: '高德卫星',
+      url: 'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}',
+      subdomains: '1234',
+      attr: '&copy; 高德地图',
+      maxNativeZoom: 18,
+      maxZoom: 20
+    },
+    {
+      id: 'virtual',
+      name: '离线网格（备用）',
+      virtual: true,
+      attr: '离线备用图 · Seoul district boundaries'
+    }
   ];
+
+  function providerIndexById(id) {
+    for (var i = 0; i < TILE_PROVIDERS.length; i++) {
+      if (TILE_PROVIDERS[i].id === id) return i;
+    }
+    return -1;
+  }
+
+  function nextRealProviderIndex(fromIdx) {
+    for (var offset = 1; offset < TILE_PROVIDERS.length; offset++) {
+      var idx = (fromIdx + offset) % TILE_PROVIDERS.length;
+      if (!TILE_PROVIDERS[idx].virtual) return idx;
+    }
+    return providerIndexById('virtual');
+  }
 
   /* ================= 自定义地点（用户添加，保存到本浏览器） ================= */
   var CUSTOM_KEY = 'nct_custom_places_v1';
@@ -101,6 +161,7 @@
     return true;
   }
 
+  /* 离线网格只作为最后的应急兜底，不再是默认地图。 */
   var VirtualGridLayer = L.GridLayer.extend({
     createTile: function (coords) {
       var tile = document.createElement('canvas');
@@ -108,99 +169,130 @@
       var ctx = tile.getContext('2d');
       ctx.fillStyle = '#080c09'; ctx.fillRect(0, 0, 256, 256);
       ctx.strokeStyle = 'rgba(132,232,44,.09)'; ctx.lineWidth = 1;
-      for (var i = 0; i <= 256; i += 32) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke(); }
-      ctx.fillStyle = 'rgba(132,232,44,.12)'; ctx.font = '11px sans-serif'; ctx.fillText('SEOUL NEO MAP', 12, 24);
+      for (var i = 0; i <= 256; i += 32) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(132,232,44,.12)'; ctx.font = '11px sans-serif';
+      ctx.fillText('OFFLINE FALLBACK', 12, 24);
       return tile;
     }
   });
+
   function makeTileLayer(provider) {
-    var opts = { maxZoom: 19, attribution: provider.attr };
+    var opts = {
+      maxZoom: provider.maxZoom || 20,
+      maxNativeZoom: provider.maxNativeZoom || provider.maxZoom || 19,
+      attribution: provider.attr,
+      updateWhenIdle: false,
+      keepBuffer: 3
+    };
     if (provider.subdomains) opts.subdomains = provider.subdomains;
     if (provider.virtual) return new VirtualGridLayer(opts);
     return L.tileLayer(provider.url, opts);
   }
 
-  function switchTileProviderTo(idx) {
-    if (idx === tileProviderIdx || idx < 0 || idx >= TILE_PROVIDERS.length) return;
-    tileProviderIdx = idx;
-    var next = TILE_PROVIDERS[idx];
-    if (tileLayer) map.removeLayer(tileLayer);
-    tileLayer = makeTileLayer(next);
-    tileLayer.on('tileerror', onTileError);
-    tileLayer.addTo(map);
-    var sel=document.getElementById('base-map-select');if(sel)sel.value=String(idx);
-    try{localStorage.setItem('nct_base_map_idx',String(idx));}catch(e){}
-    if (window.console) console.log('[map] 切换地图图源: ' + next.name);
+  function resetTileErrors() {
+    if (tileErrorState.timer) clearTimeout(tileErrorState.timer);
+    tileErrorState = { provider: -1, count: 0, since: 0, timer: null };
   }
 
-  function switchTileProvider() {
-    if (tileSwitchCount >= TILE_PROVIDERS.length - 1) return; // 全部试过，不再循环切换
-    tileSwitchCount++;
-    switchTileProviderTo((tileProviderIdx + 1) % TILE_PROVIDERS.length);
+  function switchTileProviderTo(idx, force) {
+    if (idx < 0 || idx >= TILE_PROVIDERS.length || (idx === tileProviderIdx && !force)) return;
+    tileProviderIdx = idx;
+    resetTileErrors();
+    var next = TILE_PROVIDERS[idx];
+    if (tileLayer && map && map.hasLayer(tileLayer)) map.removeLayer(tileLayer);
+    tileLayer = makeTileLayer(next);
+    tileLayer.on('tileerror', onTileError);
+    tileLayer.on('tileload', function () {
+      if (tileErrorState.provider === tileProviderIdx) tileErrorState.count = 0;
+    });
+    if (map) tileLayer.addTo(map);
+    var sel = document.getElementById('base-map-select');
+    if (sel) sel.value = String(idx);
+    try { localStorage.setItem(MAP_PROVIDER_KEY, next.id); } catch (e) {}
+    if (window.console) console.log('[map] 当前底图: ' + next.name);
   }
 
   function onTileError() {
-    // Any external basemap failure falls back to the fully local virtual map.
-    if (tileProviderIdx !== 0) switchTileProviderTo(0);
-  }
-
-  /* 启动后并行探测各图源：当前图源可用则保持 OSM，否则自动切到第一个可用的（更快） */
-  function probeTiles() {
-    if (typeof Image === 'undefined') return;
-    var currentHealthy = false;
-    var switched = false;
-    if (TILE_PROVIDERS[tileProviderIdx] && TILE_PROVIDERS[tileProviderIdx].virtual) return;
-    TILE_PROVIDERS.forEach(function (p, i) {
-      if (!p.url) return;
-      var url = p.url
-        .replace(/{s}/, p.subdomains ? p.subdomains.charAt(0) : 'a')
-        .replace(/{z}/, '2').replace(/{x}/, '2').replace(/{y}/, '1').replace(/{r}/, '');
-      var img = new Image();
-      var done = false;
-      img.onload = function () {
-        if (done) return; done = true;
-        if (i === tileProviderIdx) { currentHealthy = true; return; }
-        // 稍等片刻，确认当前图源确实不可用再切换
-        setTimeout(function () {
-          if (!switched && !currentHealthy) { switched = true; switchTileProviderTo(i); }
-        }, 400);
-      };
-      img.onerror = function () { done = true; };
-      img.src = url;
-    });
+    var current = TILE_PROVIDERS[tileProviderIdx];
+    if (!current || current.virtual) return;
+    var now = Date.now();
+    if (tileErrorState.provider !== tileProviderIdx || now - tileErrorState.since > 9000) {
+      tileErrorState.provider = tileProviderIdx;
+      tileErrorState.count = 0;
+      tileErrorState.since = now;
+    }
+    tileErrorState.count++;
+    /* 个别瓦片失败很常见；只有连续多个瓦片失败才切换，避免误判。 */
+    if (tileErrorState.count >= 4 && !tileErrorState.timer) {
+      var failedIdx = tileProviderIdx;
+      tileErrorState.timer = setTimeout(function () {
+        if (tileProviderIdx !== failedIdx || tileErrorState.count < 4) return;
+        var fallbackIdx = nextRealProviderIndex(failedIdx);
+        if (fallbackIdx >= 0 && fallbackIdx !== failedIdx) {
+          var failedName = TILE_PROVIDERS[failedIdx].name;
+          switchTileProviderTo(fallbackIdx, true);
+          if (window.console) console.warn('[map] ' + failedName + ' 加载失败，已自动切换至 ' + TILE_PROVIDERS[fallbackIdx].name);
+        }
+      }, 650);
+    }
   }
 
   function addBaseMapControl() {
     var Ctl = L.Control.extend({
       options: { position: 'bottomleft' },
       onAdd: function () {
-        var box=L.DomUtil.create('div','base-map-control');
-        box.innerHTML='<label title="Naver/Apple 官方地图不允许嵌入，将打开新窗口">底图 <select id="base-map-select">'+TILE_PROVIDERS.map(function(p,i){return '<option value="'+i+'">'+esc(p.name)+'</option>';}).join('')+'<option value="naver">Naver Map（新窗口）</option><option value="apple">Apple Maps（新窗口）</option></select></label>';
-        var sel=box.querySelector('select');sel.value=String(tileProviderIdx);
-        L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);
-        sel.addEventListener('change',function(){
-          if(sel.value==='naver'){window.open('https://map.naver.com/p/search/'+encodeURIComponent('서울'),'_blank','noopener');sel.value=String(tileProviderIdx);return;}
-          if(sel.value==='apple'){window.open('https://maps.apple.com/?q='+encodeURIComponent('Seoul'),'_blank','noopener');sel.value=String(tileProviderIdx);return;}
-          tileSwitchCount=0;switchTileProviderTo(Number(sel.value));
+        var box = L.DomUtil.create('div', 'base-map-control');
+        box.innerHTML = '<label title="默认使用 Naver 真实路网；行政区仅作为透明边界叠加">底图 <select id="base-map-select">' +
+          TILE_PROVIDERS.map(function (p, i) { return '<option value="' + i + '">' + esc(p.name) + '</option>'; }).join('') +
+          '<option value="apple">Apple Maps（新窗口）</option></select></label>';
+        var sel = box.querySelector('select');
+        sel.value = String(tileProviderIdx);
+        L.DomEvent.disableClickPropagation(box);
+        L.DomEvent.disableScrollPropagation(box);
+        sel.addEventListener('change', function () {
+          if (sel.value === 'apple') {
+            window.open('https://maps.apple.com/?q=' + encodeURIComponent('Seoul'), '_blank', 'noopener');
+            sel.value = String(tileProviderIdx);
+            return;
+          }
+          tileSwitchCount = 0;
+          switchTileProviderTo(Number(sel.value), true);
         });
         return box;
       }
     });
     new Ctl().addTo(map);
   }
+
   function initMap() {
     map = L.map('map', { zoomControl: true, preferCanvas: false }).setView([37.5665, 126.978], 12);
-    var savedIdx=0;try{var sv=localStorage.getItem('nct_base_map_idx');if(sv!==null&&TILE_PROVIDERS[Number(sv)])savedIdx=Number(sv);}catch(e){}
-    tileProviderIdx=savedIdx;
+    var savedId = '';
+    try { savedId = localStorage.getItem(MAP_PROVIDER_KEY) || ''; } catch (e) {}
+    var savedIdx = providerIndexById(savedId);
+    tileProviderIdx = savedIdx >= 0 ? savedIdx : providerIndexById('naver');
+    if (tileProviderIdx < 0) tileProviderIdx = 0;
     tileLayer = makeTileLayer(TILE_PROVIDERS[tileProviderIdx]);
     tileLayer.on('tileerror', onTileError);
+    tileLayer.on('tileload', function () {
+      if (tileErrorState.provider === tileProviderIdx) tileErrorState.count = 0;
+    });
     tileLayer.addTo(map);
     addBaseMapControl();
     window.__layer = L.layerGroup().addTo(map);
     route.layer = L.layerGroup().addTo(map);
-    // 移动端/字体/布局变化后修正地图尺寸，避免地图不渲染
     setTimeout(function () { map.invalidateSize(); }, 300);
-    window.addEventListener('offline', function () { switchTileProviderTo(0); });
+    window.addEventListener('offline', function () {
+      var fallbackIdx = providerIndexById('virtual');
+      if (fallbackIdx >= 0) switchTileProviderTo(fallbackIdx, true);
+    });
+    window.addEventListener('online', function () {
+      if (TILE_PROVIDERS[tileProviderIdx] && TILE_PROVIDERS[tileProviderIdx].virtual) {
+        switchTileProviderTo(providerIndexById('naver'), true);
+      }
+    });
     window.addEventListener('resize', function () { map.invalidateSize(); });
     window.addEventListener('orientationchange', function () { setTimeout(function () { map.invalidateSize(); }, 250); });
   }
